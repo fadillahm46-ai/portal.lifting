@@ -440,6 +440,72 @@
     <div id="app" class="min-h-screen"></div>
 
 <script>
+    /* ========================================================
+       PROTEKSI WEBSOCKET CANVAS & FALLBACK OTOMATIS
+       Mencegah SecurityError di iframe / preview Canvas sandbox
+       ======================================================== */
+    (function guardWebSocketForCanvas() {
+        window._isWebSocketBlocked = false;
+        try {
+            const loc = [
+                window.location ? window.location.href : '',
+                window.location ? window.location.hostname : '',
+                document.referrer || ''
+            ].join(' ').toLowerCase();
+
+            if (loc.includes('canvas') || loc.includes('googleusercontent') || loc.includes('sandbox')) {
+                window._isWebSocketBlocked = true;
+            }
+        } catch(e) {
+            window._isWebSocketBlocked = true;
+        }
+
+        if (typeof WebSocket === 'undefined') {
+            window._isWebSocketBlocked = true;
+            return;
+        }
+
+        const NativeWebSocket = window.WebSocket;
+        if (!window._isWebSocketBlocked) {
+            try {
+                const probe = new NativeWebSocket('wss://dtcxhpwownzgxzmurtkr.supabase.co/realtime/v1/websocket');
+                probe.close();
+            } catch (err) {
+                window._isWebSocketBlocked = true;
+            }
+        }
+
+        // Jika terdeteksi di Canvas / sandbox WebSocket diblokir, pasang proxy pelindung agar tidak memicu unhandled [GLOBAL] SecurityError
+        if (window._isWebSocketBlocked) {
+            window.WebSocket = function(url, protocols) {
+                try {
+                    return new NativeWebSocket(url, protocols);
+                } catch (e) {
+                    console.info('[WebSocket Guard] Suppressed WebSocket in Canvas sandbox:', e.message || e);
+                    const dummy = {
+                        url: url,
+                        readyState: 3,
+                        send: function() {},
+                        close: function() {},
+                        addEventListener: function() {},
+                        removeEventListener: function() {},
+                        dispatchEvent: function() { return false; }
+                    };
+                    setTimeout(() => {
+                        if (typeof dummy.onerror === 'function') dummy.onerror(new Event('error'));
+                        if (typeof dummy.onclose === 'function') dummy.onclose({ wasClean: false, code: 1006, reason: 'Canvas Sandbox' });
+                    }, 0);
+                    return dummy;
+                }
+            };
+            window.WebSocket.prototype = NativeWebSocket.prototype;
+            window.WebSocket.CONNECTING = 0;
+            window.WebSocket.OPEN = 1;
+            window.WebSocket.CLOSING = 2;
+            window.WebSocket.CLOSED = 3;
+        }
+    })();
+
     const SUPABASE_URL = 'https://dtcxhpwownzgxzmurtkr.supabase.co';
     const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR0Y3hocHdvd256Z3h6bXVydGtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxMzkwMDQsImV4cCI6MjEwNDcxNTAwNH0.U8HkMTbP6zAoWcLFs0BNE9seO6Ja8jHDvTi8YVQLQao';
     const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
@@ -633,6 +699,93 @@
     if (!localStorage.getItem('lifting_settings')) localStorage.setItem('lifting_settings', JSON.stringify(defaultSettings));
     
     function getSettings() { return JSON.parse(localStorage.getItem('lifting_settings')) || defaultSettings; }
+
+    /* ========================================================
+       HELPER DATA PENGGUNA, MASTER DATA & FORM DRAFT
+       ======================================================== */
+    function getUsers() {
+        try {
+            const raw = localStorage.getItem('lifting_users');
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+            }
+        } catch(e) {}
+        return defaultUsers;
+    }
+
+    function saveUsers(users) {
+        localStorage.setItem('lifting_users', JSON.stringify(users));
+        syncUsersToSupabase(users);
+    }
+
+    function getMasterData() {
+        try {
+            const raw = localStorage.getItem('lifting_master_data');
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') return parsed;
+            }
+        } catch(e) {}
+        return defaultMasterData;
+    }
+
+    function saveMasterData(data) {
+        localStorage.setItem('lifting_master_data', JSON.stringify(data));
+        syncMasterToSupabase(data);
+    }
+
+    function getUserDraftKey() {
+        const user = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        const nrp = user.nrp ? String(user.nrp).toUpperCase().trim() : 'DEFAULT';
+        return `lifting_order_draft_${nrp}`;
+    }
+
+    function getOrderDraft() {
+        try {
+            const key = getUserDraftKey();
+            const raw = localStorage.getItem(key);
+            if (raw) return JSON.parse(raw);
+        } catch(e) {}
+        return null;
+    }
+
+    function saveOrderDraft() {
+        if (currentTab !== 'order' || !userOrderFleetMode) return;
+        try {
+            const key = getUserDraftKey();
+            const draft = {
+                fleetMode: userOrderFleetMode,
+                tgl: document.getElementById('req_tgl')?.value || '',
+                shift: document.getElementById('req_shift')?.value || '',
+                jam: document.getElementById('req_jam')?.value || '',
+                durasi: document.getElementById('req_durasi')?.value || '',
+                satuan: document.getElementById('req_satuan')?.value || '',
+                lok_asal: document.getElementById('req_lok_asal')?.value || '',
+                lok_tujuan: document.getElementById('req_lok_tujuan')?.value || '',
+                deskripsi: document.getElementById('req_deskripsi')?.value || '',
+                del_nama: document.getElementById('del_nama')?.value || '',
+                del_dept: document.getElementById('del_dept')?.value || '',
+                del_vendor: document.getElementById('del_vendor')?.value || '',
+                del_wa: document.getElementById('del_wa')?.value || '',
+                del_sect: document.getElementById('del_sect')?.value || ''
+            };
+            localStorage.setItem(key, JSON.stringify(draft));
+        } catch(e) {}
+    }
+
+    function clearOrderDraft() {
+        try {
+            const key = getUserDraftKey();
+            localStorage.removeItem(key);
+        } catch(e) {}
+    }
+
+    function backToFleetSelection() {
+        userOrderFleetMode = null;
+        clearOrderDraft();
+        renderApp(false);
+    }
 
     /* ========================================================
        SISTEM STATUS UNIT & KETERANGAN NON-AKTIF (OFF/BREAKDOWN)
@@ -1214,16 +1367,21 @@
 
         const orders = getOrders();
         const opened = getOpenedOrderIds();
+        const todayShiftDate = getShiftDateString();
+        const todayIso = new Date().toISOString().substring(0, 10);
 
         let unread = [];
         if (isGlOrAdmin) {
             unread = orders.filter(j => {
                 const isOpened = opened.includes(String(j.no_wo || '').trim());
                 const needAction = ['SCHEDULED', 'UNSCHEDULED', 'PENDING'].includes(j.status);
-                return !isOpened && needAction;
+                // Hanya hitung orderan yang terjadwal hari ini atau dibuat hari ini
+                const opDate = getJobOperationalDate(j);
+                const createdDate = j.timestamp ? String(j.timestamp).substring(0, 10) : '';
+                const isToday = (opDate === todayShiftDate || opDate === todayIso || createdDate === todayShiftDate || createdDate === todayIso);
+                return !isOpened && needAction && isToday;
             });
         } else if (isMP && myName) {
-            const todayShiftDate = getShiftDateString();
             unread = orders.filter(j => {
                 const isOpened = opened.includes(String(j.no_wo || '').trim());
                 const op = normalizeName(j.operator);
@@ -1231,10 +1389,10 @@
                 const rg2 = normalizeName(j.rigger2);
                 const isAssigned = (op === myName || rg1 === myName || rg2 === myName);
                 const isActive = ['OPEN', 'ON PROGRESS', 'SCHEDULED', 'PENDING'].includes(j.status);
-                // Hanya hitung pekerjaan hari ini atau sebelumnya agar tidak membunyikan tugas masa depan
+                // Hanya hitung tugas yang operasional hari ini
                 const opDate = getJobOperationalDate(j);
-                const isTodayOrEarlier = !opDate || opDate <= todayShiftDate;
-                return !isOpened && isAssigned && isActive && isTodayOrEarlier;
+                const isToday = !opDate || opDate === todayShiftDate || opDate === todayIso;
+                return !isOpened && isAssigned && isActive && isToday;
             });
         }
 
@@ -1841,6 +1999,17 @@
         const currentUser = JSON.parse(localStorage.getItem('lifting_user'));
         if (!currentUser || !newRecord || !newRecord.no_wo) return;
 
+        // Validasi Waktu: Notifikasi HANYA diproses untuk pekerjaan hari ini.
+        // Jika aplikasi baru dibuka setelah seminggu, seluruh order lampau diabaikan agar tidak delay / macet.
+        const todayShiftDate = getShiftDateString();
+        const todayIso = new Date().toISOString().substring(0, 10);
+        const opDate = getJobOperationalDate(newRecord);
+        const createdDate = newRecord.timestamp ? String(newRecord.timestamp).substring(0, 10) : '';
+        const isTodayJob = (opDate === todayShiftDate || opDate === todayIso || createdDate === todayShiftDate || createdDate === todayIso);
+        if (!isTodayJob) {
+            return;
+        }
+
         const curRole = String(currentUser.role || '').toUpperCase().trim();
         const curName = normalizeName(currentUser.nama_lengkap);
         const curNrp = String(currentUser.nrp || '').toUpperCase().trim();
@@ -2161,7 +2330,12 @@
     let realtimeReconnectTimer = null;
 
     function initSupabaseRealtime() {
-        if (!supabaseClient) return;
+        if (!supabaseClient || window._isWebSocketBlocked) {
+            if (window._isWebSocketBlocked) {
+                console.info("[Realtime] Running in Canvas sandbox: WebSocket disabled, HTTP sync active.");
+            }
+            return;
+        }
         try {
             // Hindari inisialisasi ganda jika channel sudah aktif terhubung
             if (realtimeChannel && (realtimeChannel.state === 'joined' || realtimeChannel.state === 'joining')) {
@@ -2200,31 +2374,80 @@
                 })
                 .subscribe((status, err) => {
                     console.log("Supabase Realtime Status:", status);
-                    // HANYA rekoneksi saat terjadi error nyata atau timeout jaringan.
-                    // Jangan rekoneksi saat 'CLOSED' karena 'CLOSED' adalah pemutusan normal saat removeChannel
+                    // HANYA rekoneksi saat terjadi error nyata atau timeout jaringan di luar Canvas.
                     if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
                         realtimeChannel = null;
+                        if (window._isWebSocketBlocked) return;
                         if (!realtimeReconnectTimer) {
                             realtimeReconnectTimer = setTimeout(() => {
                                 realtimeReconnectTimer = null;
                                 initSupabaseRealtime();
-                            }, 4000);
+                            }, 5000);
                         }
                     }
                 });
         } catch(e) {
             console.warn("Koneksi realtime Supabase:", e);
-            if (!realtimeReconnectTimer) {
-                realtimeReconnectTimer = setTimeout(() => {
-                    realtimeReconnectTimer = null;
-                    initSupabaseRealtime();
-                }, 5000);
-            }
         }
     }
 
-    // Aktifkan Realtime WebSocket segera untuk semua lingkungan (Mobile, Desktop, Standalone, dan iFrame)
-    initSupabaseRealtime();
+    // Aktifkan Realtime WebSocket segera untuk lingkungan yang mendukung (di luar Canvas sandbox)
+    if (!window._isWebSocketBlocked) {
+        initSupabaseRealtime();
+    }
+
+    /* ========================================================
+       FUNGSI PENARIKAN SEMUA DATA ORDER (MENDUKUNG > 1000 DATA)
+       Menggunakan range pagination agar data tidak mentok di 1000
+       ======================================================== */
+    async function fetchAllOrdersFromSupabase() {
+        let allOrders = [];
+        const pageSize = 1000;
+        let from = 0;
+
+        // Metode 1: Penarikan bertahap dengan Supabase Client (.range())
+        if (supabaseClient) {
+            try {
+                while (true) {
+                    const { data, error } = await supabaseClient
+                        .from('orders')
+                        .select('*')
+                        .order('timestamp', { ascending: false })
+                        .range(from, from + pageSize - 1);
+
+                    if (error || !Array.isArray(data) || data.length === 0) break;
+                    allOrders.push(...data);
+                    if (data.length < pageSize) break; // Sudah mencapai batas akhir data
+                    from += pageSize;
+                }
+            } catch(e) {
+                console.warn("Gagal fetchAllOrders via SDK:", e);
+            }
+        }
+
+        // Metode 2: Fallback REST API dengan offset jika SDK terkendala
+        if (allOrders.length === 0) {
+            from = 0;
+            while (true) {
+                try {
+                    const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?select=*&order=timestamp.desc&limit=${pageSize}&offset=${from}`, {
+                        headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+                    });
+                    if (!res.ok) break;
+                    const data = await res.json();
+                    if (!Array.isArray(data) || data.length === 0) break;
+                    allOrders.push(...data);
+                    if (data.length < pageSize) break;
+                    from += pageSize;
+                } catch(e) {
+                    console.warn("Gagal fetchAllOrders via REST:", e);
+                    break;
+                }
+            }
+        }
+
+        return allOrders;
+    }
 
     /* ========================================================
        SINKRONISASI DATA SUPABASE HEMAT LOG & BANDWIDTH
@@ -2237,8 +2460,8 @@
         lastFetchTimestamp = Date.now();
         const shouldFetchAll = isManual || forceFull;
         try {
-            const [resOrders, resSettings, resUsers, resMaster, resUnitStatus, resCompanyStatus] = await Promise.all([
-                fetch(`${SUPABASE_URL}/rest/v1/orders?select=*&order=timestamp.desc&limit=1000`, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }).catch(() => null),
+            const [serverOrdersData, resSettings, resUsers, resMaster, resUnitStatus, resCompanyStatus] = await Promise.all([
+                fetchAllOrdersFromSupabase(),
                 shouldFetchAll ? fetch(`${SUPABASE_URL}/rest/v1/settings?id=eq.1`, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }).catch(() => null) : Promise.resolve(null),
                 shouldFetchAll ? fetch(`${SUPABASE_URL}/rest/v1/users?select=*`, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }).catch(() => null) : Promise.resolve(null),
                 shouldFetchAll ? fetch(`${SUPABASE_URL}/rest/v1/master_data?id=eq.1`, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }).catch(() => null) : Promise.resolve(null),
@@ -2248,49 +2471,79 @@
 
             let shouldRender = false;
             
-            // 1. Sinkronisasi Data Order: Supabase sebagai SINGLE SOURCE OF TRUTH
-            if (resOrders && resOrders.ok) { 
-                const data = await resOrders.json(); 
-                if(Array.isArray(data)) { 
-                    data.forEach(item => { if (item.foto_evidence) delete item.foto_evidence; });
-                    
-                    // Filter pembersihan permanen job TOHA agar tidak pernah muncul lagi
-                    const cleanServerOrders = data.filter(item => {
-                        const wo = String(item.no_wo || '').toUpperCase();
-                        const pemohon = String(item.nama_pemohon || '').toUpperCase();
-                        return !(wo === 'CT-20260917-18' || pemohon.includes('TOHA'));
-                    });
+            // 1. Sinkronisasi Data Order: Supabase sebagai SINGLE SOURCE OF TRUTH (Bebas limit 1000)
+            if (Array.isArray(serverOrdersData) && serverOrdersData.length > 0) { 
+                serverOrdersData.forEach(item => { if (item.foto_evidence) delete item.foto_evidence; });
+                
+                // Filter pembersihan permanen job TOHA agar tidak pernah muncul lagi
+                const cleanServerOrders = serverOrdersData.filter(item => {
+                    const wo = String(item.no_wo || '').toUpperCase();
+                    const pemohon = String(item.nama_pemohon || '').toUpperCase();
+                    return !(wo === 'CT-20260917-18' || pemohon.includes('TOHA'));
+                });
 
-                    // Cek perubahan data nyata: hanya render jika data berbeda dengan cache lokal
-                    const currentStoredOrders = localStorage.getItem('lifting_orders') || '[]';
-                    const newOrdersSerialized = JSON.stringify(cleanServerOrders);
+                // Cek perubahan data nyata: hanya render jika data berbeda dengan cache lokal
+                const currentStoredOrders = localStorage.getItem('lifting_orders') || '[]';
+                const newOrdersSerialized = JSON.stringify(cleanServerOrders);
 
-                    if (currentStoredOrders !== newOrdersSerialized) {
-                        // Deteksi pekerjaan baru / perubahan penugasan yang masuk saat HP sedang di-background / sleep
-                        const prevOrders = window.globalOrdersCache || [];
-                        if (prevOrders.length > 0 && cleanServerOrders.length > 0) {
-                            const prevMap = new Map(prevOrders.map(o => [String(o.no_wo || '').trim(), o]));
-                            cleanServerOrders.forEach(newRec => {
-                                const targetWo = String(newRec.no_wo || '').trim();
-                                if (!targetWo) return;
-                                const oldRec = prevMap.get(targetWo);
-                                if (!oldRec) {
-                                    notifyRolesOnOrderChange(newRec, null, 'INSERT');
-                                } else if (oldRec.status !== newRec.status || oldRec.unit !== newRec.unit || oldRec.operator !== newRec.operator || oldRec.rigger !== newRec.rigger || oldRec.rigger2 !== newRec.rigger2) {
-                                    notifyRolesOnOrderChange(newRec, oldRec, 'UPDATE');
+                if (currentStoredOrders !== newOrdersSerialized || window.globalOrdersCache.length !== cleanServerOrders.length) {
+                    // Deteksi pekerjaan baru / perubahan penugasan
+                    // HANYA periksa dan bunyikan notifikasi untuk order hari ini agar tidak terjadi delay penumpukan seminggu penuh
+                    const prevOrders = window.globalOrdersCache || [];
+                    if (prevOrders.length > 0 && cleanServerOrders.length > 0) {
+                        const prevMap = new Map(prevOrders.map(o => [String(o.no_wo || '').trim(), o]));
+                        const todayShift = getShiftDateString();
+                        const todayIso = new Date().toISOString().substring(0, 10);
+
+                        // Ambil hanya orderan hari ini
+                        const todayOrders = cleanServerOrders.filter(newRec => {
+                            const sDate = getOrderScheduleDate(newRec);
+                            const cDate = newRec.timestamp ? String(newRec.timestamp).substring(0, 10) : '';
+                            return sDate === todayShift || sDate === todayIso || cDate === todayShift || cDate === todayIso;
+                        });
+
+                        let newInsertsToday = [];
+                        todayOrders.forEach(newRec => {
+                            const targetWo = String(newRec.no_wo || '').trim();
+                            if (!targetWo) return;
+                            const oldRec = prevMap.get(targetWo);
+                            if (!oldRec) {
+                                newInsertsToday.push(newRec);
+                            } else if (oldRec.status !== newRec.status || oldRec.unit !== newRec.unit || oldRec.operator !== newRec.operator || oldRec.rigger !== newRec.rigger || oldRec.rigger2 !== newRec.rigger2) {
+                                notifyRolesOnOrderChange(newRec, oldRec, 'UPDATE');
+                            }
+                        });
+
+                        // Jika ada banyak order baru hari ini sekaligus, ringkas agar tidak memicu freeze suara audio
+                        if (newInsertsToday.length > 3) {
+                            const currentUser = JSON.parse(localStorage.getItem('lifting_user'));
+                            const curRole = currentUser ? String(currentUser.role || '').toUpperCase().trim() : '';
+                            if (curRole === 'ADMIN' || curRole === 'GL') {
+                                const prefs = getNotificationPrefs();
+                                if (prefs.order_masuk) {
+                                    triggerAppNotification(
+                                        "Orderan Baru Hari Ini",
+                                        `Ada ${newInsertsToday.length} order baru hari ini yang siap divalidasi.`,
+                                        'gl',
+                                        newInsertsToday[0]
+                                    );
                                 }
+                            }
+                        } else {
+                            newInsertsToday.forEach(newRec => {
+                                notifyRolesOnOrderChange(newRec, null, 'INSERT');
                             });
                         }
-
-                        // Update memory cache langsung dari Supabase
-                        window.globalOrdersCache = cleanServerOrders;
-                        localStorage.setItem('lifting_orders', newOrdersSerialized); 
-                        updateNotificationBadge();
-                        shouldRender = true; 
-                    } else if (!window.globalOrdersCache || window.globalOrdersCache.length === 0) {
-                        window.globalOrdersCache = cleanServerOrders;
                     }
-                } 
+
+                    // Update memory cache langsung dari Supabase
+                    window.globalOrdersCache = cleanServerOrders;
+                    saveOrders(cleanServerOrders);
+                    updateNotificationBadge();
+                    shouldRender = true; 
+                } else if (!window.globalOrdersCache || window.globalOrdersCache.length === 0) {
+                    window.globalOrdersCache = cleanServerOrders;
+                }
             }
 
             // 2. Sinkronisasi Warna Perusahaan dari tabel company_status
@@ -2461,123 +2714,21 @@
     }
     function saveOrders(orders) { 
         window.globalOrdersCache = orders;
-        localStorage.setItem('lifting_orders', JSON.stringify(orders)); 
-    }
-    
-    function getCurrentUserNrp() {
         try {
-            const u = JSON.parse(localStorage.getItem('lifting_user'));
-            return u && u.nrp ? String(u.nrp).trim().toUpperCase() : null;
-        } catch(e) { return null; }
-    }
-
-    function getOrderDraftKey() {
-        const nrp = getCurrentUserNrp();
-        return nrp ? `lifting_order_draft_${nrp}` : null;
-    }
-
-    function getOrderDraft() {
-        try {
-            const key = getOrderDraftKey();
-            if (!key) return null;
-            const d = localStorage.getItem(key);
-            return d ? JSON.parse(d) : null;
-        } catch(e) { return null; }
-    }
-
-    function clearOrderDraft() {
-        const key = getOrderDraftKey();
-        if (key) localStorage.removeItem(key);
-        localStorage.removeItem('lifting_order_draft');
-    }
-
-    function backToFleetSelection() {
-        userOrderFleetMode = null;
-        const key = getOrderDraftKey();
-        if (key) {
+            localStorage.setItem('lifting_orders', JSON.stringify(orders)); 
+        } catch(e) {
+            // Jika memori localStorage HP mendekati batas kuota, amankan dengan memotong cache lokal riwayat lama
             try {
-                const d = JSON.parse(localStorage.getItem(key));
-                if (d) {
-                    d.fleetMode = null;
-                    localStorage.setItem(key, JSON.stringify(d));
-                }
-            } catch(e) {}
+                const trimmed = orders.slice(0, 800);
+                localStorage.setItem('lifting_orders', JSON.stringify(trimmed));
+            } catch(e2) {}
         }
-        renderApp(false);
     }
 
-    function saveOrderDraft() {
-        const key = getOrderDraftKey();
-        if (!key || currentTab !== 'order' || !userOrderFleetMode) return;
-        const draft = {
-            fleetMode: userOrderFleetMode,
-            tgl: document.getElementById('req_tgl')?.value,
-            shift: document.getElementById('req_shift')?.value,
-            jam: document.getElementById('req_jam')?.value,
-            durasi: document.getElementById('req_durasi')?.value,
-            satuan: document.getElementById('req_satuan')?.value,
-            lok_asal: document.getElementById('req_lok_asal')?.value,
-            lok_tujuan: document.getElementById('req_lok_tujuan')?.value,
-            deskripsi: document.getElementById('req_deskripsi')?.value,
-            del_nama: document.getElementById('del_nama')?.value,
-            del_dept: document.getElementById('del_dept')?.value === '__OTHER__' ? document.getElementById('del_dept_other')?.value : document.getElementById('del_dept')?.value,
-            del_vendor: document.getElementById('del_vendor')?.value === '__OTHER__' ? document.getElementById('del_vendor_other')?.value : document.getElementById('del_vendor')?.value,
-            del_wa: document.getElementById('del_wa')?.value,
-            del_sect: document.getElementById('del_sect')?.value === '__OTHER__' ? document.getElementById('del_sect_other')?.value : document.getElementById('del_sect')?.value
-        };
-        localStorage.setItem(key, JSON.stringify(draft));
-    }
-
-    function getUsers() { 
-        let data = JSON.parse(localStorage.getItem('lifting_users'));
-        return Array.isArray(data) && data.length > 0 ? data : defaultUsers; 
-    }
-    function saveUsers(users) { localStorage.setItem('lifting_users', JSON.stringify(users)); syncUsersToSupabase(users); }
-    function getMasterData() { 
-        let data = JSON.parse(localStorage.getItem('lifting_master_data'));
-        if (!data) return defaultMasterData;
-        let safeData = { ...defaultMasterData };
-        for (let key in defaultMasterData) { if (data[key] && Array.isArray(data[key])) { safeData[key] = data[key]; } }
-        if (data.unit_status_map && typeof data.unit_status_map === 'object') {
-            safeData.unit_status_map = data.unit_status_map;
-        }
-        if (data.perusahaan_colors && typeof data.perusahaan_colors === 'object') {
-            safeData.perusahaan_colors = data.perusahaan_colors;
-        } else {
-            safeData.perusahaan_colors = defaultMasterData.perusahaan_colors || {};
-        }
-        return safeData;
-    }
-    function saveMasterData(data) { localStorage.setItem('lifting_master_data', JSON.stringify(data)); syncMasterToSupabase(data); }
-
-    function handleSort(col) {
+    function clearOrderSearch() {
+        orderSearchQuery = '';
         currentOrderPage = 1;
-        if (sortColumn === col) {
-            if (sortDirection === 'asc') {
-                // Klik ke-2: Ubah ke Descending
-                sortDirection = 'desc';
-            } else if (sortDirection === 'desc') {
-                // Klik ke-3: Non-aktifkan sortir (kembali ke urutan default)
-                sortColumn = null;
-                sortDirection = null;
-            } else {
-                sortDirection = 'asc';
-            }
-        } else {
-            // Klik ke-1 pada kolom baru: Urutkan Ascending
-            sortColumn = col;
-            sortDirection = 'asc';
-        }
-        renderApp(true); 
-    }
-
-    function getSortIcon(col) {
-        if (!sortColumn || sortColumn !== col || !sortDirection) {
-            return '<i class="fa-solid fa-sort text-slate-300 ml-1"></i>';
-        }
-        return sortDirection === 'asc' 
-            ? '<i class="fa-solid fa-sort-up text-cyan-600 ml-1"></i>' 
-            : '<i class="fa-solid fa-sort-down text-cyan-600 ml-1"></i>';
+        renderApp(true);
     }
 
     function executeOrderSearch() {
@@ -2589,10 +2740,23 @@
         }
     }
 
-    function clearOrderSearch() {
-        orderSearchQuery = '';
-        currentOrderPage = 1;
+    function handleSort(col) {
+        if (sortColumn === col) {
+            if (sortDirection === 'asc') sortDirection = 'desc';
+            else if (sortDirection === 'desc') { sortColumn = null; sortDirection = null; }
+            else sortDirection = 'asc';
+        } else {
+            sortColumn = col;
+            sortDirection = 'asc';
+        }
         renderApp(true);
+    }
+
+    function getSortIcon(col) {
+        if (sortColumn !== col) return '<i class="fa-solid fa-sort text-slate-300 ml-1 text-[8px]"></i>';
+        if (sortDirection === 'asc') return '<i class="fa-solid fa-sort-up text-cyan-600 ml-1 text-[8px]"></i>';
+        if (sortDirection === 'desc') return '<i class="fa-solid fa-sort-down text-cyan-600 ml-1 text-[8px]"></i>';
+        return '<i class="fa-solid fa-sort text-slate-300 ml-1 text-[8px]"></i>';
     }
 
     function resetMonitoringFilter() {
@@ -4917,7 +5081,7 @@
                 </div>
                 
                 <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm flex flex-col">
-                    <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3 uppercase">Scheduled (≥ 4 jam) vs Unscheduled (< 4 jam)</h3>
+                    <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3 uppercase">Scheduled vs Unscheduled</h3>
                     <div class="relative h-48 w-full"><canvas id="schedChart"></canvas></div>
                 </div>
             </div>
@@ -7861,14 +8025,15 @@
     let isSyncingOnResume = false;
     async function handleAppResume() {
         if (isSyncingOnResume) return;
-        // Hanya sinkronkan ulang jika aplikasi sudah berada di latar belakang lebih dari 45 detik
-        if (Date.now() - lastFetchTimestamp < 45000) return;
+        // Hanya sinkronkan ulang jika aplikasi sudah berada di latar belakang lebih dari 45 detik (atau 15 detik di Canvas)
+        const minResumeInterval = window._isWebSocketBlocked ? 15000 : 45000;
+        if (Date.now() - lastFetchTimestamp < minResumeInterval) return;
         isSyncingOnResume = true;
         try {
             const user = JSON.parse(localStorage.getItem('lifting_user'));
             if (user) {
-                // 1. Pulihkan koneksi Realtime WebSocket hanya jika belum aktif / terputus
-                if (!realtimeChannel || realtimeChannel.state === 'closed' || realtimeChannel.state === 'errored') {
+                // 1. Pulihkan koneksi Realtime WebSocket hanya jika didukung dan belum aktif
+                if (!window._isWebSocketBlocked && (!realtimeChannel || realtimeChannel.state === 'closed' || realtimeChannel.state === 'errored')) {
                     initSupabaseRealtime();
                 }
                 
@@ -7898,14 +8063,15 @@
     window.addEventListener("focus", handleAppResume);
     window.addEventListener("pageshow", handleAppResume);
 
-    // Heartbeat sync cadangan ringan (hanya tabel orders & unit) setiap 90 detik jika layar aktif
+    // Heartbeat sync cadangan: otomatis menyesuaikan frekuensi polling di Canvas vs produksi
     setInterval(() => {
         if (document.visibilityState === "visible" && !isAnyModalOpen() && currentTab !== 'order') {
-            if (Date.now() - lastFetchTimestamp > 90000) {
+            const threshold = window._isWebSocketBlocked ? 15000 : 90000;
+            if (Date.now() - lastFetchTimestamp > threshold) {
                 fetchFromSupabase(false, false);
             }
         }
-    }, 60000);
+    }, window._isWebSocketBlocked ? 15000 : 60000);
 
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
