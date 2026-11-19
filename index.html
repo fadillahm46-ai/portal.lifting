@@ -4511,7 +4511,7 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
-                        <thead class="bg-slate-100 text-slate-600 text-[10px] border-b border-slate-200">
+                        <thead class="bg-slate-100 text-slate-600 text-[10px] border-b border-slate-200 uppercase">
                             <tr>
                                 <th class="px-2 py-2">NRP</th>
                                 <th class="px-2 py-2">Nama</th>
@@ -4893,8 +4893,8 @@
             <!-- Header Simetris: Kiri Judul, Sync & Download, Kanan Filter Terpadu -->
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5">
                 <div class="flex items-center gap-2.5 flex-wrap">
-                    <h2 class="text-base sm:text-lg font-black text-slate-800 shrink-0 flex items-center gap-2">
-                        <i class="fa-solid fa-chart-pie text-cyan-600"></i> Dashboard Analytics
+                    <h2 class="text-base sm:text-lg font-black text-slate-800 shrink-0 flex items-center gap-2 uppercase">
+                        <i class="fa-solid fa-chart-pie text-cyan-600"></i> DASHBOARD ANALYTICS
                     </h2>
                     <button onclick="fetchFromSupabase(true)" class="dashboard-no-export bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-600 font-bold px-2.5 py-1 rounded-md text-[10px] flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer">
                         <i class="fa-solid fa-rotate"></i> Refresh Sync
@@ -4976,7 +4976,7 @@
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                     <!-- Kolom 1: Donut Chart -->
                     <div class="lg:col-span-4 xl:col-span-3 flex flex-col items-center justify-start">
-                        <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3 w-full text-left">Data Perusahaan</h3>
+                        <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3 w-full text-left uppercase">DATA PERUSAHAAN</h3>
                         <div class="relative h-52 w-52 sm:h-60 sm:w-60 flex items-center justify-center my-auto">
                             <canvas id="companyDonutChart"></canvas>
                         </div>
@@ -5037,7 +5037,7 @@
             <!-- Baris 2 Grafik Berdampingan 50% / 50% -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
                 <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm flex flex-col">
-                    <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3">Weekly Trend Order (vs Minggu Lalu)</h3>
+                    <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3 uppercase">WEEKLY TREND ORDER (VS MINGGU LALU)</h3>
                     <div class="relative h-60 w-full"><canvas id="lineChart"></canvas></div>
                 </div>
                 <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm flex flex-col">
@@ -5046,11 +5046,11 @@
                 </div>
             </div>
 
-            <!-- Baris Distribusi Unit & Scheduled vs Unscheduled -->
+            <!-- Baris Distribusi Unit & Scheduled (> 4 JAM) vs Unscheduled (< 4 JAM) -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
                 <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row items-center justify-center gap-6">
                     <div class="w-full sm:w-auto">
-                        <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3 text-center sm:text-left uppercase">Distribusi & Total Unit</h3>
+                        <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3 text-center sm:text-left uppercase">DISTRIBUSI & TOTAL UNIT</h3>
                         ${totalUnits > 1 ? `
                         <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-full shadow-inner mx-auto sm:mx-0" style="${pieStyle}"></div>
                     </div>
@@ -5081,14 +5081,67 @@
                 </div>
                 
                 <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm flex flex-col">
-                    <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3 uppercase">Scheduled vs Unscheduled</h3>
+                    <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3 uppercase">SCHEDULED (> 4 JAM) VS UNSCHEDULED (< 4 JAM)</h3>
                     <div class="relative h-48 w-full"><canvas id="schedChart"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Baris Event by Planning Accuracy (Stacked Bar) + Tabel Event & Duration by Delay Time -->
+            <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <!-- Kolom Kiri: Grafik Batang Vertikal 100% Stacked -->
+                    <div class="lg:col-span-5 flex flex-col">
+                        <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3 uppercase text-center sm:text-left">EVENT BY PLANNING ACCURACY</h3>
+                        <div class="relative h-72 sm:h-80 w-full">
+                            <canvas id="planningAccuracyChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Kolom Kanan: Tabel Event by Delay Time & Duration by Delay Time -->
+                    <div class="lg:col-span-7 flex flex-col gap-5">
+                        <!-- Tabel 1: EVENT BY DELAY TIME -->
+                        <div>
+                            <h3 class="text-sm sm:text-base font-black text-slate-800 mb-2 uppercase border-b-2 border-cyan-700 inline-block pb-0.5">EVENT BY DELAY TIME</h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-xs sm:text-[13px] border-collapse">
+                                    <thead>
+                                        <tr class="border-y-2 border-cyan-800 bg-slate-50 text-slate-800 font-black uppercase text-[11px] sm:text-xs">
+                                            <th class="py-1.5 px-2 text-left">CATEGORY</th>
+                                            <th class="py-1.5 px-2 text-center">WEEKLY</th>
+                                            <th class="py-1.5 px-2 text-center">MTD</th>
+                                            <th class="py-1.5 px-2 text-center">%WEEKLY</th>
+                                            <th class="py-1.5 px-2 text-center">%MTD</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="eventByDelayBody" class="divide-y divide-slate-100 font-semibold text-slate-700"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Tabel 2: DURATION BY DELAY TIME -->
+                        <div>
+                            <h3 class="text-sm sm:text-base font-black text-slate-800 mb-2 uppercase border-b-2 border-cyan-700 inline-block pb-0.5">DURATION BY DELAY TIME</h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-xs sm:text-[13px] border-collapse">
+                                    <thead>
+                                        <tr class="border-y-2 border-cyan-800 bg-slate-50 text-slate-800 font-black uppercase text-[11px] sm:text-xs">
+                                            <th class="py-1.5 px-2 text-left">CATEGORY</th>
+                                            <th class="py-1.5 px-2 text-center">WEEKLY</th>
+                                            <th class="py-1.5 px-2 text-center">MTD</th>
+                                            <th class="py-1.5 px-2 text-center">VALUE</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="durationByDelayBody" class="divide-y divide-slate-100 font-semibold text-slate-700"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
             <!-- Baris Performa Rigger Full Width -->
             <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm flex flex-col w-full">
-                <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3 uppercase">Performa Rigger (Total Jam Kerja)</h3>
+                <h3 class="text-sm sm:text-base font-black text-slate-800 mb-3 uppercase">PERFORMA RIGGER (TOTAL JAM KERJA)</h3>
                 <!-- Kontainer disetel ke h-80 sm:h-96 (320px–384px) agar grafik tegak proporsional dan tidak gepeng -->
                 <div class="relative h-80 sm:h-96 w-full"><canvas id="riggerChart"></canvas></div>
             </div>
@@ -5201,12 +5254,32 @@
             let schedCount = 0; let unschedCount = 0;
             filteredJobsRange.forEach(j => {
                 let isUnscheduled = false;
-                let reqDate = new Date(j.tgl_pelaksanaan + 'T00:00:00'); let createDate = new Date(j.timestamp); createDate.setHours(0,0,0,0);
-                if (j.kategori === 'Big Crane') { if ((reqDate - createDate) / 86400000 < 3) isUnscheduled = true; } else {
-                    if (j.jam_pelaksanaan) { let reqTime = new Date(j.tgl_pelaksanaan + 'T' + j.jam_pelaksanaan + ':00'); let createTime = new Date(j.timestamp); if ((reqTime - createTime) / 3600000 < 6) isUnscheduled = true; } 
-                    else { if ((reqDate - createDate) / 86400000 < 1) isUnscheduled = true; }
+                let reqDate = new Date(j.tgl_pelaksanaan + 'T00:00:00');
+                let createDate = new Date(j.timestamp);
+                createDate.setHours(0,0,0,0);
+                if (j.kategori === 'Big Crane') {
+                    if (!isNaN(reqDate) && !isNaN(createDate)) {
+                        if ((reqDate - createDate) / 86400000 < 3) isUnscheduled = true;
+                    } else if (j.status === 'UNSCHEDULED') {
+                        isUnscheduled = true;
+                    }
+                } else {
+                    if (j.jam_pelaksanaan) {
+                        let reqTime = new Date(j.tgl_pelaksanaan + 'T' + j.jam_pelaksanaan + ':00');
+                        let createTime = new Date(j.timestamp);
+                        if (!isNaN(reqTime) && !isNaN(createTime)) {
+                            if ((reqTime - createTime) / 3600000 < 4) isUnscheduled = true;
+                        } else if (j.status === 'UNSCHEDULED') {
+                            isUnscheduled = true;
+                        }
+                    } else {
+                        if (!isNaN(reqDate) && !isNaN(createDate)) {
+                            if ((reqDate - createDate) / 86400000 < 1) isUnscheduled = true;
+                        } else if (j.status === 'UNSCHEDULED') {
+                            isUnscheduled = true;
+                        }
+                    }
                 }
-                if (j.status === 'UNSCHEDULED') isUnscheduled = true; else if (j.status === 'SCHEDULED') isUnscheduled = false;
                 if (isUnscheduled) unschedCount++; else schedCount++;
             });
 
@@ -5214,9 +5287,274 @@
             const ctxSched = document.getElementById('schedChart').getContext('2d');
             window.dashSchedChart = new Chart(ctxSched, {
                 type: 'bar',
-                data: { labels: ['SCH', 'UNSCH'], datasets: [{ data: [schedCount, unschedCount], backgroundColor: ['#10b981', '#f43f5e'], borderRadius: 4 }] },
-                options: { animation: false, indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 11, weight: 'bold' } }, grid: { color: '#f1f5f9' } }, y: { ticks: { font: { size: 12, weight: 'black' } }, grid: { display: false } } } }
+                data: { labels: ['SCH (> 4 JAM)', 'UNSCH (< 4 JAM)'], datasets: [{ data: [schedCount, unschedCount], backgroundColor: ['#10b981', '#f43f5e'], borderRadius: 4 }] },
+                options: {
+                    animation: false,
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.label + ': ' + context.parsed.x + ' Order';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 11, weight: 'bold' } }, grid: { color: '#f1f5f9' } },
+                        y: { ticks: { font: { size: 11, weight: 'bold' } }, grid: { display: false } }
+                    }
+                }
             });
+        }
+
+        // Kalkulasi & Render EVENT BY DELAY TIME, DURATION BY DELAY TIME, dan Grafik EVENT BY PLANNING ACCURACY
+        if (document.getElementById('planningAccuracyChart') || document.getElementById('eventByDelayBody')) {
+            const parseTimeToMin = (timeStr) => {
+                if (!timeStr) return null;
+                const m = String(timeStr).trim().match(/^(\d{1,2}):(\d{2})/);
+                if (!m) return null;
+                const h = parseInt(m[1], 10);
+                const min = parseInt(m[2], 10);
+                if (isNaN(h) || isNaN(min) || h < 0 || h > 23 || min < 0 || min > 59) return null;
+                return h * 60 + min;
+            };
+
+            const formatMinHHMM = (totalMinutes, showSign = false) => {
+                const rounded = Math.round(totalMinutes || 0);
+                const sign = rounded < 0 ? '-' : (showSign && rounded > 0 ? '+' : '');
+                const absMin = Math.abs(rounded);
+                const h = Math.floor(absMin / 60);
+                const m = absMin % 60;
+                return `${sign}${h}:${String(m).padStart(2, '0')}`;
+            };
+
+            const calcDelayMetrics = (jobArray) => {
+                let noDelay = 0, under1h = 0, byCt = 0;
+                let noDelayAbsMin = 0, under1hMin = 0, byCtMin = 0, netSignedMin = 0;
+
+                jobArray.forEach(j => {
+                    if (j.status === 'CANCELED') return;
+                    const targetMin = parseTimeToMin(j.jam_pelaksanaan);
+                    const actualMin = parseTimeToMin(j.jam_start_aktual);
+                    if (targetMin === null || actualMin === null) return;
+
+                    let diff = actualMin - targetMin;
+                    if (diff < -720) diff += 1440;
+                    if (diff > 720) diff -= 1440;
+
+                    netSignedMin += diff;
+
+                    if (diff <= 0) {
+                        noDelay++;
+                        noDelayAbsMin += Math.abs(diff);
+                    } else if (diff < 60) {
+                        under1h++;
+                        under1hMin += diff;
+                    } else {
+                        byCt++;
+                        byCtMin += diff;
+                    }
+                });
+
+                const total = noDelay + under1h + byCt;
+                return {
+                    noDelay, under1h, byCt, total,
+                    pctNoDelay: total > 0 ? (noDelay / total) * 100 : 0,
+                    pctUnder1h: total > 0 ? (under1h / total) * 100 : 0,
+                    pctByCt: total > 0 ? (byCt / total) * 100 : 0,
+                    noDelayAbsMin, under1hMin, byCtMin, netSignedMin,
+                    avgNetMin: total > 0 ? (netSignedMin / total) : 0
+                };
+            };
+
+            const wDelay = calcDelayMetrics(filteredJobsRange);
+            const mDelay = calcDelayMetrics(mtdJobs);
+
+            const eventBodyEl = document.getElementById('eventByDelayBody');
+            if (eventBodyEl) {
+                eventBodyEl.innerHTML = `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-1.5 px-2 font-bold text-slate-800 whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#00a651] mr-1.5 align-middle"></span>NO DELAY</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-slate-800">${wDelay.noDelay}</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-slate-800">${mDelay.noDelay}</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-emerald-700">${wDelay.pctNoDelay.toFixed(1)}%</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-emerald-700">${mDelay.pctNoDelay.toFixed(1)}%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-1.5 px-2 font-bold text-slate-800 whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#e6782e] mr-1.5 align-middle"></span>DELAY &lt;1 HOUR</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-slate-800">${wDelay.under1h}</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-slate-800">${mDelay.under1h}</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-orange-600">${wDelay.pctUnder1h.toFixed(1)}%</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-orange-600">${mDelay.pctUnder1h.toFixed(1)}%</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-1.5 px-2 font-bold text-slate-800 whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#ef0000] mr-1.5 align-middle"></span>DELAY BY CT</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-slate-800">${wDelay.byCt}</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-slate-800">${mDelay.byCt}</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-red-600">${wDelay.pctByCt.toFixed(1)}%</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-red-600">${mDelay.pctByCt.toFixed(1)}%</td>
+                    </tr>
+                    <tr class="border-t-2 border-slate-300 bg-slate-50 font-black text-slate-900">
+                        <td class="py-1.5 px-2 uppercase">TOTAL</td>
+                        <td class="py-1.5 px-2 text-center">${wDelay.total}</td>
+                        <td class="py-1.5 px-2 text-center">${mDelay.total}</td>
+                        <td class="py-1.5 px-2 text-center">${wDelay.total > 0 ? '100.0%' : '0.0%'}</td>
+                        <td class="py-1.5 px-2 text-center">${mDelay.total > 0 ? '100.0%' : '0.0%'}</td>
+                    </tr>
+                `;
+            }
+
+            const durBodyEl = document.getElementById('durationByDelayBody');
+            if (durBodyEl) {
+                durBodyEl.innerHTML = `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-1.5 px-2 font-bold text-slate-800 whitespace-nowrap">NO DELAY</td>
+                        <td class="py-1.5 px-2 text-center font-mono font-bold text-slate-800">${formatMinHHMM(wDelay.noDelayAbsMin)}</td>
+                        <td class="py-1.5 px-2 text-center font-mono font-bold text-slate-800">${formatMinHHMM(mDelay.noDelayAbsMin)}</td>
+                        <td class="py-1.5 px-2 text-center font-black text-emerald-700">(-)</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-1.5 px-2 font-bold text-slate-800 whitespace-nowrap">DELAY UNDER 1 JAM</td>
+                        <td class="py-1.5 px-2 text-center font-mono font-bold text-slate-800">${formatMinHHMM(wDelay.under1hMin)}</td>
+                        <td class="py-1.5 px-2 text-center font-mono font-bold text-slate-800">${formatMinHHMM(mDelay.under1hMin)}</td>
+                        <td class="py-1.5 px-2 text-center font-black text-orange-600">(+)</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-1.5 px-2 font-bold text-slate-800 whitespace-nowrap">DELAY BY CT</td>
+                        <td class="py-1.5 px-2 text-center font-mono font-bold text-slate-800">${formatMinHHMM(wDelay.byCtMin)}</td>
+                        <td class="py-1.5 px-2 text-center font-mono font-bold text-slate-800">${formatMinHHMM(mDelay.byCtMin)}</td>
+                        <td class="py-1.5 px-2 text-center font-black text-red-600">(+)</td>
+                    </tr>
+                    <tr class="border-t-2 border-slate-300 bg-slate-50 font-black text-slate-900">
+                        <td class="py-1.5 px-2 uppercase">TOTAL</td>
+                        <td class="py-1.5 px-2 text-center font-mono">${wDelay.total > 0 ? formatMinHHMM(wDelay.avgNetMin, true) : '0:00'}</td>
+                        <td class="py-1.5 px-2 text-center font-mono">${mDelay.total > 0 ? formatMinHHMM(mDelay.avgNetMin, true) : '0:00'}</td>
+                        <td class="py-1.5 px-2 text-center"></td>
+                    </tr>
+                `;
+            }
+
+            const planCanvas = document.getElementById('planningAccuracyChart');
+            if (planCanvas) {
+                const delayBarLabelsPlugin = {
+                    id: 'delayBarLabels',
+                    afterDatasetsDraw(chart) {
+                        const { ctx } = chart;
+                        ctx.save();
+                        ctx.font = "bold 11px 'Inter', sans-serif";
+                        ctx.fillStyle = '#ffffff';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+
+                        chart.data.datasets.forEach((dataset, datasetIndex) => {
+                            const meta = chart.getDatasetMeta(datasetIndex);
+                            if (meta.hidden) return;
+                            meta.data.forEach((bar, index) => {
+                                const val = Number(dataset.data[index] || 0);
+                                const segHeight = Math.abs(bar.base - bar.y);
+                                if (val > 0 && segHeight >= 15) {
+                                    const centerY = (bar.y + bar.base) / 2;
+                                    ctx.fillText(val.toFixed(1) + '%', bar.x, centerY);
+                                }
+                            });
+                        });
+                        ctx.restore();
+                    }
+                };
+
+                if (window.dashPlanningAccuracyChart) window.dashPlanningAccuracyChart.destroy();
+                const ctxPlan = planCanvas.getContext('2d');
+                window.dashPlanningAccuracyChart = new Chart(ctxPlan, {
+                    type: 'bar',
+                    data: {
+                        labels: ['%WEEKLY', '%MTD'],
+                        datasets: [
+                            {
+                                label: 'NO DELAY',
+                                data: [wDelay.pctNoDelay, mDelay.pctNoDelay],
+                                counts: [wDelay.noDelay, mDelay.noDelay],
+                                backgroundColor: '#00a651',
+                                borderWidth: 0,
+                                barPercentage: 0.58,
+                                categoryPercentage: 0.68,
+                                maxBarThickness: 78
+                            },
+                            {
+                                label: 'DELAY <1 HOUR',
+                                data: [wDelay.pctUnder1h, mDelay.pctUnder1h],
+                                counts: [wDelay.under1h, mDelay.under1h],
+                                backgroundColor: '#e6782e',
+                                borderWidth: 0,
+                                barPercentage: 0.58,
+                                categoryPercentage: 0.68,
+                                maxBarThickness: 78
+                            },
+                            {
+                                label: 'DELAY BY CT',
+                                data: [wDelay.pctByCt, mDelay.pctByCt],
+                                counts: [wDelay.byCt, mDelay.byCt],
+                                backgroundColor: '#ef0000',
+                                borderWidth: 0,
+                                barPercentage: 0.58,
+                                categoryPercentage: 0.68,
+                                maxBarThickness: 78
+                            }
+                        ]
+                    },
+                    options: {
+                        animation: false,
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: window.innerWidth < 500 ? 'bottom' : 'right',
+                                reverse: true,
+                                labels: {
+                                    font: { size: 10, weight: 'bold', family: "'Inter', sans-serif" },
+                                    boxWidth: 11,
+                                    boxHeight: 11,
+                                    padding: 12,
+                                    color: '#334155'
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const pct = Number(context.parsed.y || 0).toFixed(1);
+                                        const cnt = context.dataset.counts ? context.dataset.counts[context.dataIndex] : 0;
+                                        return `${context.dataset.label}: ${pct}% (${cnt} Event)`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                stacked: true,
+                                ticks: { font: { size: 11, weight: 'bold' }, color: '#334155' },
+                                grid: { display: false }
+                            },
+                            y: {
+                                stacked: true,
+                                beginAtZero: true,
+                                min: 0,
+                                max: 100,
+                                ticks: {
+                                    stepSize: 10,
+                                    font: { size: 10, weight: 'bold' },
+                                    color: '#475569',
+                                    callback: function(value) { return value + '%'; }
+                                },
+                                grid: { color: '#e2e8f0' }
+                            }
+                        }
+                    },
+                    plugins: [delayBarLabelsPlugin]
+                });
+            }
         }
 
         if(document.getElementById('riggerChart')) {
@@ -5731,8 +6069,8 @@
                     <!-- BARIS 1: Header Utama (Kiri: Judul & Sync, Kanan: Validasi & Export) -->
                     <div class="px-3 py-2 flex items-center justify-between bg-slate-50/70 border-b border-slate-100">
                         <div class="flex items-center gap-2">
-                            <h2 class="text-sm font-bold text-slate-800 tracking-tight flex items-center gap-1.5">
-                                <i class="fa-solid fa-database text-cyan-600"></i> Data Order
+                            <h2 class="text-sm font-bold text-slate-800 tracking-tight flex items-center gap-1.5 uppercase">
+                                <i class="fa-solid fa-database text-cyan-600"></i> DATA ORDER
                             </h2>
                             <button onclick="fetchFromSupabase(true)" class="bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-600 font-bold px-2 py-0.5 rounded text-[9px] flex items-center gap-1 transition-colors shadow-2xs cursor-pointer">
                                 <i class="fa-solid fa-rotate"></i> Sync
@@ -5892,7 +6230,7 @@
                 <!-- Table Container: Sticky thead and full-height scroll down to the bottom -->
                 <div id="monitoringTableContainer" class="overflow-x-auto w-full relative z-0 flex-1 overflow-y-auto border-t border-slate-100">
                     <table class="w-full text-left border-collapse">
-                        <thead class="bg-slate-100 text-slate-600 text-[10px] border-b border-slate-200 table-sticky-header">
+                        <thead class="bg-slate-100 text-slate-600 text-[10px] border-b border-slate-200 table-sticky-header uppercase">
                             <tr>
                                 <th class="px-1 md:px-2 py-2 text-center font-semibold w-8 md:w-20 cursor-pointer hover:bg-slate-200 select-none" onclick="handleSort('status')">Aksi ${getSortIcon('status')}</th>
                                 <th class="px-2 py-2 font-semibold w-24 md:w-28 cursor-pointer hover:bg-slate-200 select-none transition-colors" onclick="handleSort('no_wo')">No LIFT & Waktu ${getSortIcon('no_wo')}</th>
@@ -5968,7 +6306,7 @@
         let filterCat = document.getElementById('filter_kategori') ? document.getElementById('filter_kategori').value : 'ALL';
         if (filterCat !== 'ALL') jobs = jobs.filter(j => j.kategori === filterCat);
         
-        let html = `<h2 class="text-sm font-bold text-slate-800 mb-2"><i class="fa-solid fa-list-check mr-1.5 text-cyan-600"></i>Data Order Pekerjaan Saya</h2>`;
+        let html = `<h2 class="text-sm font-bold text-slate-800 mb-2 uppercase"><i class="fa-solid fa-list-check mr-1.5 text-cyan-600"></i>DATA ORDER PEKERJAAN SAYA</h2>`;
 
         if (jobs.length === 0) {
             html += `<div class="bg-white rounded-md p-6 text-center border border-slate-200 shadow-sm"><i class="fa-solid fa-folder-open text-3xl text-slate-300 mb-2"></i><p class="text-slate-400 text-xs">Belum ada order pekerjaan yang diajukan.</p></div>`;
@@ -7094,7 +7432,7 @@
                 } else if (cat === 'Crane Truck' && jam) { 
                     let reqTime = new Date(`${tgl}T${jam}:00`); 
                     let diffHours = (reqTime - new Date()) / (1000 * 60 * 60); 
-                    if (diffHours < 6) statusTag = 'UNSCHEDULED'; 
+                    if (diffHours < 4) statusTag = 'UNSCHEDULED'; 
                     
                     let h = parseInt(jam.split(':')[0]);
                     shiftVal = (h >= 5 && h < 17) ? 'Shift 1' : 'Shift 2';
@@ -7763,7 +8101,7 @@
         <div class="bg-white rounded-md shadow-sm border border-slate-200 p-3 flex flex-col relative z-10 w-full min-h-[400px]">
             <div class="flex justify-between items-center mb-3 border-b border-slate-100 pb-3">
                 <div class="flex items-center gap-2">
-                    <h2 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-calendar-days mr-1.5 text-cyan-600"></i>Jadwal Big Crane</h2>
+                    <h2 class="text-sm font-bold text-slate-800 uppercase"><i class="fa-solid fa-calendar-days mr-1.5 text-cyan-600"></i>JADWAL BIG CRANE</h2>
                 </div>
                 <div class="flex items-center gap-2 bg-cyan-50 border border-cyan-200 px-3 py-1.5 rounded-md shadow-sm">
                     <span class="text-[10px] font-bold text-cyan-700">TOTAL: <span id="bcTotalJobText">0</span> JOB</span>
