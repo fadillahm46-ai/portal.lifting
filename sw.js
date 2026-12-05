@@ -1,5 +1,5 @@
 // sw.js - Service Worker untuk Portal Lifting PPA
-const CACHE_NAME = 'portal-lifting-v6';
+const CACHE_NAME = 'portal-lifting-v7';
 const APP_ICON_URL = 'https://lh3.googleusercontent.com/d/1hQZopiZU-_bQC9aRmyZndlmEF--k4h5U';
 const ASSETS_TO_CACHE = [
   './',
