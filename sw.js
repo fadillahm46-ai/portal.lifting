@@ -1,5 +1,5 @@
 // sw.js - Service Worker untuk Portal Lifting PPA
-const CACHE_NAME = 'portal-lifting-v7';
+const CACHE_NAME = 'portal-lifting-v8';
 const APP_ICON_URL = 'https://lh3.googleusercontent.com/d/1hQZopiZU-_bQC9aRmyZndlmEF--k4h5U';
 const ASSETS_TO_CACHE = [
   './',
@@ -76,47 +76,80 @@ self.addEventListener('message', (event) => {
     } else if ('clearAppBadge' in self.navigator) {
       self.navigator.clearAppBadge().catch(() => {});
     }
+  } else if (msg.type === 'SHOW_NOTIFICATION' && msg.payload) {
+    const p = msg.payload;
+    self.registration.showNotification(p.title || 'Portal Lifting PPA', {
+      body: p.body || 'Ada pembaruan order.',
+      icon: APP_ICON_URL,
+      badge: APP_ICON_URL,
+      tag: p.tag || 'portal-lifting-fg-' + Date.now(),
+      vibrate: [180, 80, 180],
+      data: { url: p.url || './#monitoring', no_wo: p.no_wo || '' }
+    }).catch(() => {});
   }
 });
 
-// Push / Notification Trigger Event
+// Push / Background Web Push Event (Menembus OS HP saat aplikasi ditutup total)
 self.addEventListener('push', (event) => {
-  let data = { title: 'Ada Orderan Masuk!', body: 'Order baru memerlukan penugasan atau validasi.' };
+  let payload = {
+    title: 'Ada Orderan Masuk!',
+    body: 'Order baru memerlukan penugasan atau validasi.'
+  };
 
   if (event.data) {
     try {
-      data = event.data.json();
+      payload = event.data.json();
     } catch (e) {
-      data.body = event.data.text();
+      payload.body = event.data.text();
     }
   }
 
+  const extraData = (payload && typeof payload.data === 'object' && payload.data) ? payload.data : {};
+  const targetUrl = extraData.url || payload.url || './#monitoring';
+  const targetWo = extraData.no_wo || payload.no_wo || '';
+
   const options = {
-    body: data.body || 'Silakan cek portal untuk memproses order.',
-    icon: APP_ICON_URL,
-    badge: APP_ICON_URL,
-    tag: 'portal-lifting-alert', // Menggantikan notifikasi lama agar tidak menumpuk
+    body: payload.body || 'Silakan cek portal untuk memproses order.',
+    icon: payload.icon || APP_ICON_URL,
+    badge: payload.badge || APP_ICON_URL,
+    tag: payload.tag || (targetWo ? `wo-${targetWo}` : 'portal-lifting-alert'),
+    vibrate: [200, 100, 200],
     renotify: true,
-    requireInteraction: true, // Memastikan notifikasi tetap menetap di bilah status HP / layar sampai di-swipe/klik user
-    data: { url: data.url || './#monitoring' }
+    requireInteraction: true, // Tetap menetap di bilah status HP / layar sampai di-swipe/klik user
+    data: {
+      url: targetUrl,
+      no_wo: targetWo
+    }
   };
 
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Ada Orderan Masuk!', options)
+    self.registration.showNotification(payload.title || 'Portal Lifting PPA', options)
   );
 });
 
-// Notification Click Event
+// Notification Click Event: Fokuskan tab yang terbuka atau buka PWA langsung ke detail order
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || './#monitoring';
+  const data = (event.notification && event.notification.data) || {};
+  const targetWo = data.no_wo || '';
+  const targetUrl = targetWo
+    ? `./?wo=${encodeURIComponent(targetWo)}#monitoring`
+    : (data.url || './#monitoring');
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (let i = 0; i < clientList.length; i++) {
         const client = clientList[i];
         if (client.url && 'focus' in client) {
-          return client.focus();
+          return client.focus().then((focused) => {
+            if (focused && focused.postMessage) {
+              focused.postMessage({
+                type: 'APP_NOTIF_CLICK',
+                no_wo: targetWo,
+                url: targetUrl
+              });
+            }
+          });
         }
       }
       if (clients.openWindow) {

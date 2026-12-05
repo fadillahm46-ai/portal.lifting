@@ -503,6 +503,9 @@
 
     const SUPABASE_URL = 'https://dtcxhpwownzgxzmurtkr.supabase.co';
     const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR0Y3hocHdvd256Z3h6bXVydGtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxMzkwMDQsImV4cCI6MjEwNDcxNTAwNH0.U8HkMTbP6zAoWcLFs0BNE9seO6Ja8jHDvTi8YVQLQao';
+    // VAPID Public Key (Aman ditaruh di frontend — JANGAN taruh Private Key di sini!)
+    // Ganti dengan VAPID Public Key yang sama dengan Secret VAPID_PUBLIC_KEY di Supabase Edge Function
+    const VAPID_PUBLIC_KEY = 'PASTE_VAPID_PUBLIC_KEY_ANDA_DISINI';
     const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
     const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx5oDgIH3yJX6zqLNCIQiK0-ZITW5073DAZ1o2qBXLwVk6pqpxgiCZk0YyN0_3-ARvA2Q/exec'; 
 
@@ -1208,9 +1211,151 @@
         }
     }
 
+    /* ========================================================
+       WEB PUSH VAPID (NOTIFIKASI BACKGROUND HP TERTUTUP / LOCKED)
+       ======================================================== */
+    function isWebPushConfigured() {
+        return typeof VAPID_PUBLIC_KEY === 'string' &&
+            VAPID_PUBLIC_KEY.trim().length > 20 &&
+            !VAPID_PUBLIC_KEY.includes('PASTE_VAPID');
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) {
+            outputArray[i] = rawData.charCodeAt(i);
+        }
+        return outputArray;
+    }
+
+    async function syncWebPushSubscriptionToSupabase(interactive = false) {
+        try {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') {
+                if (interactive) showToast('Browser ini belum mendukung Web Push Background.', 'error');
+                return null;
+            }
+            if (!isWebPushConfigured()) {
+                if (interactive) showToast('VAPID Public Key belum diisi di konfigurasi aplikasi.', 'error');
+                return null;
+            }
+            if (Notification.permission !== 'granted') {
+                return null;
+            }
+
+            const currentUser = JSON.parse(localStorage.getItem('lifting_user') || 'null');
+            if (!currentUser || !currentUser.nrp) return null;
+
+            const reg = await navigator.serviceWorker.ready;
+            let sub = await reg.pushManager.getSubscription();
+            if (!sub) {
+                sub = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY.trim())
+                });
+            }
+
+            const json = sub ? sub.toJSON() : null;
+            if (!json || !json.endpoint || !json.keys || !json.keys.p256dh || !json.keys.auth) return null;
+
+            const payload = {
+                endpoint: json.endpoint,
+                user_key: String(currentUser.nrp || '').toUpperCase().trim(),
+                nama: String(currentUser.nama_lengkap || '').toUpperCase().trim(),
+                role: String(currentUser.role || 'USER').toUpperCase().trim(),
+                p256dh: json.keys.p256dh,
+                auth: json.keys.auth,
+                user_agent: (navigator.userAgent || '').slice(0, 260),
+                is_active: true,
+                updated_at: new Date().toISOString()
+            };
+
+            // Hindari upsert berulang dalam sesi yang sama jika data identik (hemat egress)
+            const sig = `${payload.endpoint}|${payload.user_key}|${payload.role}|${payload.nama}`;
+            if (!interactive && sessionStorage.getItem('lifting_push_synced_sig') === sig) {
+                return json;
+            }
+
+            if (SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/push_subscriptions?on_conflict=endpoint`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': `Bearer ${SUPABASE_KEY}`,
+                        'Prefer': 'resolution=merge-duplicates,return=minimal'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    sessionStorage.setItem('lifting_push_synced_sig', sig);
+                    if (interactive) showToast('Notifikasi Background HP aktif!', 'success');
+                }
+            }
+            return json;
+        } catch (err) {
+            console.warn('[WebPush] Gagal mendaftarkan subscription:', err);
+            if (interactive) showToast('Gagal mengaktifkan notifikasi background: ' + (err.message || err), 'error');
+            return null;
+        }
+    }
+
+    async function deactivateWebPushSubscription() {
+        try {
+            sessionStorage.removeItem('lifting_push_synced_sig');
+            if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+            const reg = await navigator.serviceWorker.ready;
+            const sub = await reg.pushManager.getSubscription();
+            if (!sub || !sub.endpoint) return;
+
+            if (SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
+                await fetch(`${SUPABASE_URL}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': `Bearer ${SUPABASE_KEY}`,
+                        'Prefer': 'return=minimal'
+                    },
+                    body: JSON.stringify({ is_active: false, updated_at: new Date().toISOString() })
+                }).catch(() => {});
+            }
+        } catch (e) {}
+    }
+
+    async function enableBackgroundWebPush() {
+        if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+            showToast('Perangkat/browser ini belum mendukung Web Push. Di iPhone, pastikan sudah Add to Home Screen (iOS 16.4+).', 'error');
+            return;
+        }
+        if (Notification.permission === 'denied') {
+            showToast('Izin notifikasi diblokir browser. Buka Pengaturan Situs di Chrome/Safari lalu ubah Notifikasi ke Izinkan (Allow).', 'error');
+            return;
+        }
+        if (Notification.permission === 'default') {
+            const perm = await Notification.requestPermission();
+            if (perm !== 'granted') {
+                showToast('Izin notifikasi belum diizinkan.', 'info');
+                return;
+            }
+        }
+        await syncWebPushSubscriptionToSupabase(true);
+        if (typeof renderNotificationSettings === 'function') renderNotificationSettings();
+    }
+
     function requestNotificationAccess() {
-        if ("Notification" in window && Notification.permission === "default") {
-            Notification.requestPermission();
+        if ("Notification" in window) {
+            if (Notification.permission === "default") {
+                Notification.requestPermission().then((perm) => {
+                    if (perm === "granted") {
+                        syncWebPushSubscriptionToSupabase(false);
+                    }
+                }).catch(() => {});
+            } else if (Notification.permission === "granted") {
+                syncWebPushSubscriptionToSupabase(false);
+            }
         }
     }
 
@@ -1847,6 +1992,34 @@
         const container = document.getElementById('notifSettingsContainer');
         if (!container) return;
 
+        const permState = (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported';
+        const pushReady = isWebPushConfigured() && permState === 'granted' && ('PushManager' in window);
+        const pushStatusBadge = !isWebPushConfigured()
+            ? `<span class="text-[9px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-200">VAPID Belum Diset</span>`
+            : permState === 'granted'
+                ? `<span class="text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 border border-emerald-200">AKTIF</span>`
+                : permState === 'denied'
+                    ? `<span class="text-[9px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">DIBLOKIR</span>`
+                    : `<span class="text-[9px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-600">BELUM AKTIF</span>`;
+
+        const webPushCardHtml = `
+            <div class="bg-cyan-50/70 border border-cyan-200 rounded-xl p-3 space-y-2 shadow-2xs">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-mobile-screen-button text-cyan-600"></i> Notifikasi Background (HP Tertutup)
+                    </div>
+                    ${pushStatusBadge}
+                </div>
+                <div class="text-[10px] text-slate-600 leading-snug">
+                    Aktifkan agar notifikasi order tetap tembus ke layar HP meski aplikasi ditutup atau layar terkunci. (iPhone: wajib iOS 16.4+ & install via <b>Add to Home Screen</b>).
+                </div>
+                <button type="button" onclick="enableBackgroundWebPush()" class="w-full py-1.5 px-3 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${pushReady ? 'bg-white border border-cyan-300 text-cyan-700 hover:bg-cyan-50' : 'bg-[#0891b2] text-white hover:bg-cyan-700'}">
+                    <i class="fa-solid ${pushReady ? 'fa-arrows-rotate' : 'fa-bell'} mr-1"></i>
+                    ${pushReady ? 'Sinkronkan Ulang Perangkat Ini' : 'Aktifkan Notifikasi HP Tertutup'}
+                </button>
+            </div>
+        `;
+
         if (isGlOrAdmin) {
             container.innerHTML = `
                 <div class="text-[11px] font-bold text-slate-700 flex items-center justify-between">
@@ -1877,6 +2050,7 @@
                         <div class="w-10 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0891b2]"></div>
                     </label>
                 </div>
+                ${webPushCardHtml}
             `;
         } else if (role === 'USER') {
             container.innerHTML = `
@@ -1896,6 +2070,7 @@
                         <div class="w-10 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0891b2]"></div>
                     </label>
                 </div>
+                ${webPushCardHtml}
             `;
         } else {
             // MANPOWER (MP)
@@ -1916,6 +2091,7 @@
                         <div class="w-10 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0891b2]"></div>
                     </label>
                 </div>
+                ${webPushCardHtml}
             `;
         }
     }
@@ -4170,12 +4346,14 @@
             }
             mpFleetMode = null; 
             renderApp(false);
+            syncWebPushSubscriptionToSupabase(false);
         } else {
             errorMsg.innerHTML = '<i class="fa-solid fa-circle-exclamation mr-1"></i>NRP atau Password salah!'; errorMsg.classList.remove('hidden');
         }
     }
 
     function handleLogout() { 
+        deactivateWebPushSubscription();
         userOrderFleetMode = null;
         mpFleetMode = null;
         localStorage.removeItem('lifting_user'); 
@@ -8241,191 +8419,6 @@
 
         if (isValidated && (prevStatus === 'SCHEDULED' || prevStatus === 'UNSCHEDULED' || prevStatus === 'PENDING')) {
             jobs[idx].status = 'OPEN';
-            showToast('Job divalidasi (Status: OPEN) - Menunggu Pickup MP!');
-        } else {
-            showToast('Perubahan Disimpan!');
-        }
-
-        saveOrders(jobs);
-
-        // Validasi Admin/GL langsung kirim pembaruan ke tabel orders Supabase
-        if (SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
-            try {
-                const cleanRow = sanitizeOrderForSupabase(jobs[idx]);
-                if (supabaseClient) {
-                    await supabaseClient.from('orders').update(cleanRow).eq('no_wo', wo);
-                } else {
-                    await fetch(`${SUPABASE_URL}/rest/v1/orders?no_wo=eq.${encodeURIComponent(wo)}`, {
-                        method: 'PATCH',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'apikey': SUPABASE_KEY,
-                            'Authorization': `Bearer ${SUPABASE_KEY}`
-                        },
-                        body: JSON.stringify(cleanRow)
-                    });
-                }
-            } catch(e) {}
-        }
-
-        document.getElementById('editJobModal').classList.add('hidden');
-        renderApp(true); 
-    }
-
-    function confirmHapusOrder(wo) {
-        openCustomConfirm('Hapus Data', `Apakah Anda yakin ingin menghapus order ${wo}?`, async () => {
-            let jobs = getOrders().filter(j => j.no_wo !== wo);
-            saveOrders(jobs);
-            
-            if (SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
-                try {
-                    if (supabaseClient) {
-                        await supabaseClient.from('orders').delete().eq('no_wo', wo);
-                    } else {
-                        await fetch(`${SUPABASE_URL}/rest/v1/orders?no_wo=eq.${encodeURIComponent(wo)}`, {
-                            method: 'DELETE',
-                            headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
-                        });
-                    }
-                } catch(e) { console.warn(e); }
-            }
-            showToast('Data dihapus!'); 
-            document.getElementById('editJobModal').classList.add('hidden'); 
-            renderApp(true);
-        });
-    }
-
-    function getKalenderBcView() {
-        return `
-        <div class="bg-white rounded-md shadow-sm border border-slate-200 p-3 flex flex-col relative z-10 w-full min-h-[400px]">
-            <div class="flex justify-between items-center mb-3 border-b border-slate-100 pb-3">
-                <div class="flex items-center gap-2">
-                    <h2 class="text-sm font-bold text-slate-800 uppercase"><i class="fa-solid fa-calendar-days mr-1.5 text-cyan-600"></i>JADWAL BIG CRANE</h2>
-                </div>
-                <div class="flex items-center gap-2 bg-cyan-50 border border-cyan-200 px-3 py-1.5 rounded-md shadow-sm">
-                    <span class="text-[10px] font-bold text-cyan-700">TOTAL: <span id="bcTotalJobText">0</span> JOB</span>
-                </div>
-            </div>
-            <div id="fullcalendar-container" class="flex-1 w-full bg-white border border-slate-100 rounded-md p-1 min-h-[350px]"></div>
-        </div>`;
-    }
-
-    function initBcCalendar() {
-        const el = document.getElementById('fullcalendar-container');
-        if (!el || typeof FullCalendar === 'undefined') return;
-
-        const currentUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
-        const isAdminOrGL = currentUser.role === 'ADMIN' || currentUser.role === 'GL';
-
-        // Filter pekerjaan Big Crane berdasarkan role
-        // Admin & GL: Semua job yang belum di-action maupun sudah selesai (CANCELED diabaikan)
-        // User: Hanya yang masih terjadwal dan in-progress (COMPLETED & CANCELED dihilangkan)
-        const jobs = getOrders().filter(j => {
-            if (j.kategori !== 'Big Crane' || j.status === 'CANCELED') return false;
-            if (isAdminOrGL) {
-                return true; // Tampilkan SCHEDULED, UNSCHEDULED, PENDING, OPEN, ON PROGRESS, COMPLETED
-            } else {
-                return ['SCHEDULED', 'UNSCHEDULED', 'PENDING', 'OPEN', 'ON PROGRESS'].includes(j.status);
-            }
-        });
-
-        const eventColors = [
-            'rgba(14, 165, 233, 0.7)',
-            'rgba(30, 64, 175, 0.7)',
-            'rgba(16, 185, 129, 0.7)',
-            'rgba(234, 179, 8, 0.7)',
-            'rgba(249, 115, 22, 0.7)'
-        ];
-
-        const events = jobs.map((j, idx) => {
-            let startStr = j.tgl_pelaksanaan;
-            let endStr = null;
-            if (j.durasi_request && j.durasi_request.includes('HARI')) {
-                let days = parseInt(j.durasi_request.split(' ')[0]) || 0;
-                if (days > 0) {
-                    let endDate = new Date(j.tgl_pelaksanaan);
-                    endDate.setDate(endDate.getDate() + days);
-                    endStr = endDate.getFullYear() + '-' + String(endDate.getMonth() + 1).padStart(2, '0') + '-' + String(endDate.getDate()).padStart(2, '0');
-                }
-            } else if (j.jam_pelaksanaan) {
-                startStr += 'T' + j.jam_pelaksanaan + ':00';
-            }
-
-            let color = eventColors[idx % eventColors.length];
-
-            // Tanda status di ujung teks:
-            // Schedule / Unscheduled / Pending: ⚪ Abu-abu
-            // Progres: 🔵 Biru tua
-            // Completed: 🟢 Hijau
-            let statusEmoji = '⚪';
-            if (j.status === 'COMPLETED') {
-                statusEmoji = '🟢';
-            } else if (j.status === 'ON PROGRESS') {
-                statusEmoji = '🔵';
-            } else {
-                statusEmoji = '⚪';
-            }
-
-            let displayTitle = `${(j.deskripsi || 'TANPA DESKRIPSI').toUpperCase()} ${statusEmoji}`;
-
-            let eventObj = { title: displayTitle, start: startStr, backgroundColor: color, borderColor: color, textColor: '#000000', extendedProps: { wo: j.no_wo, status: j.status, deskripsi: j.deskripsi } };
-            if (endStr) { eventObj.end = endStr; eventObj.allDay = true; }
-            return eventObj;
-        });
-
-        if (el._calendarInstance) { el._calendarInstance.destroy(); }
-        const calendar = new FullCalendar.Calendar(el, {
-            locale: 'id',
-            firstDay: 0,
-            initialView: 'dayGridMonth',
-            headerToolbar: { left: 'prev,next today', center: 'title', right: '' },
-            buttonText: { today: 'Hari Ini' },
-            events: events,
-            height: 'auto',
-            contentHeight: 'auto',
-            dayMaxEvents: 5,
-            moreLinkText: function(num) { return '+' + num; },
-            moreLinkClick: function(arg) {
-                if (arg && arg.jsEvent) arg.jsEvent.preventDefault();
-                let dateStr = arg ? arg.dateStr : null;
-                if (!dateStr && arg && arg.date) {
-                    let d = arg.date;
-                    dateStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-                }
-                if (dateStr) showDayJobsModal(dateStr);
-                return false;
-            },
-            eventClick: function(info) { info.jsEvent.preventDefault(); },
-            dateClick: function(info) { showDayJobsModal(info.dateStr); },
-            datesSet: function(info) {
-                let currentMonth = info.view.currentStart;
-                let yyyy = currentMonth.getFullYear();
-                let mm = String(currentMonth.getMonth() + 1).padStart(2, '0');
-                let monthPrefix = `${yyyy}-${mm}`;
-                let jobCount = jobs.filter(j => j.tgl_pelaksanaan && j.tgl_pelaksanaan.startsWith(monthPrefix)).length;
-                let textEl = document.getElementById('bcTotalJobText');
-                if (textEl) textEl.innerText = jobCount;
-
-                // Menempatkan legenda status di ujung kanan toolbar kalender
-                const toolbar = el.querySelector('.fc-toolbar');
-                if (toolbar) {
-                    const chunks = toolbar.querySelectorAll('.fc-toolbar-chunk');
-                    const rightChunk = chunks.length >= 3 ? chunks[2] : chunks[chunks.length - 1];
-                    if (rightChunk) {
-                        let legendEl = document.getElementById('bcCalendarLegend');
-                        if (!legendEl) {
-                            legendEl = document.createElement('div');
-                            legendEl.id = 'bcCalendarLegend';
-                        }
-                        legendEl.className = 'flex items-center gap-1.5 flex-wrap justify-end';
-                        if (legendEl.parentElement !== rightChunk) {
-                            rightChunk.appendChild(legendEl);
-                        }
-                        if (isAdminOrGL) {
-                            legendEl.innerHTML = `
-                                <span class="inline-flex items-center gap-1 text-[8px] sm:text-[9px] font-bold text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded shadow-2xs" title="Scheduled / Unscheduled">
-                                    <span>⚪</span> SCH/UNSC
-                                </span>
                                 <span class="inline-flex items-center gap-1 text-[8px] sm:text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded shadow-2xs" title="On Progress">
                                     <span>🔵</span> PROGRES
                                 </span>
@@ -8533,6 +8526,19 @@
         fetchFromSupabase(false, true).catch(e => console.warn(e)).finally(() => { 
             renderApp(true); 
             if (window.innerWidth >= 768) hideSplashScreen();
+            // Sinkronkan subscription Web Push otomatis jika user sudah login & izin granted
+            syncWebPushSubscriptionToSupabase(false);
+            // Jika aplikasi dibuka dari klik notifikasi background (?wo=...), langsung buka detail ordernya
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const targetWo = params.get('wo');
+                if (targetWo && typeof viewJobDetail === 'function') {
+                    setTimeout(() => viewJobDetail(targetWo), 300);
+                    params.delete('wo');
+                    const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+                    history.replaceState(null, '', cleanUrl);
+                }
+            } catch (e) {}
         }); 
     });
 
@@ -8619,9 +8625,18 @@
         window.addEventListener('load', () => {
             navigator.serviceWorker.register('sw.js').then((registration) => {
                 console.log('PWA ServiceWorker terdaftar:', registration);
+                syncWebPushSubscriptionToSupabase(false);
             }).catch((error) => {
                 console.log('PWA ServiceWorker gagal:', error);
             });
+        });
+
+        // Tangani klik notifikasi background dari Service Worker saat aplikasi sudah terbuka
+        navigator.serviceWorker.addEventListener('message', (event) => {
+            const msg = event.data;
+            if (msg && msg.type === 'APP_NOTIF_CLICK' && msg.no_wo && typeof viewJobDetail === 'function') {
+                viewJobDetail(msg.no_wo);
+            }
         });
     }
 
