@@ -8419,6 +8419,158 @@
 
         if (isValidated && (prevStatus === 'SCHEDULED' || prevStatus === 'UNSCHEDULED' || prevStatus === 'PENDING')) {
             jobs[idx].status = 'OPEN';
+        }
+
+        }
+
+        window.globalOrdersCache = jobs;
+        saveOrders(jobs);
+
+        // Validasi Admin/GL langsung kirim pembaruan ke tabel orders Supabase
+        if (SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
+            try {
+                const cleanRow = sanitizeOrderForSupabase(jobs[idx]);
+                if (supabaseClient) {
+                    await supabaseClient.from('orders').update(cleanRow).eq('no_wo', wo);
+                } else {
+                    await fetch(`${SUPABASE_URL}/rest/v1/orders?no_wo=eq.${encodeURIComponent(wo)}`, {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': SUPABASE_KEY,
+                            'Authorization': `Bearer ${SUPABASE_KEY}`,
+                            'Prefer': 'return=minimal'
+                        },
+                        body: JSON.stringify(cleanRow)
+                    });
+                }
+            } catch (err) {
+                console.warn('Gagal update order ke Supabase:', err);
+            }
+        }
+
+        const editModal = document.getElementById('editJobModal');
+        if (editModal) editModal.classList.add('hidden');
+        showToast(`Order ${wo} berhasil diperbarui!`, 'success');
+        updateNotificationBadge();
+        renderApp(true);
+    }
+
+    function confirmHapusOrder(wo) {
+        if (!wo) return;
+        openCustomConfirm(
+            'Hapus Order?',
+            `Apakah Anda yakin ingin menghapus order ${wo} secara permanen dari sistem?`,
+            async () => {
+                let jobs = getOrders().filter(j => j.no_wo !== wo);
+                window.globalOrdersCache = jobs;
+                saveOrders(jobs);
+
+                if (SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
+                    try {
+                        if (supabaseClient) {
+                            await supabaseClient.from('orders').delete().eq('no_wo', wo);
+                        } else {
+                            await fetch(`${SUPABASE_URL}/rest/v1/orders?no_wo=eq.${encodeURIComponent(wo)}`, {
+                                method: 'DELETE',
+                                headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+                            });
+                        }
+                    } catch (err) {
+                        console.warn('Gagal hapus order di Supabase:', err);
+                    }
+                }
+
+                const editModal = document.getElementById('editJobModal');
+                if (editModal) editModal.classList.add('hidden');
+                showToast(`Order ${wo} berhasil dihapus.`, 'success');
+                updateNotificationBadge();
+                renderApp(true);
+            }
+        );
+    }
+
+    function getKalenderBcView() {
+        return `
+            <div class="bg-white rounded-md shadow-sm border border-slate-200 p-2 sm:p-3">
+                <div id="bcCalendar" class="w-full"></div>
+            </div>
+        `;
+    }
+
+    function initBcCalendar() {
+        const el = document.getElementById('bcCalendar');
+        if (!el || typeof FullCalendar === 'undefined') return;
+        if (el._calendarInstance) {
+            try { el._calendarInstance.destroy(); } catch (e) {}
+        }
+
+        const currentUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        const isAdminOrGL = currentUser.role === 'ADMIN' || currentUser.role === 'GL';
+
+        const bcJobs = getOrders().filter(j => {
+            if (j.kategori !== 'Big Crane' || j.status === 'CANCELED') return false;
+            if (!isAdminOrGL && j.status === 'COMPLETED') return false;
+            return !!j.tgl_pelaksanaan;
+        });
+
+        const events = bcJobs.map(j => {
+            let color = '#64748b';
+            if (j.status === 'ON PROGRESS' || j.status === 'OPEN') color = '#2563eb';
+            else if (j.status === 'COMPLETED') color = '#059669';
+            else if (j.status === 'PENDING') color = '#d97706';
+
+            let endStr = undefined;
+            if (j.durasi_request && String(j.durasi_request).toUpperCase().includes('HARI')) {
+                const days = parseInt(String(j.durasi_request).split(' ')[0], 10) || 1;
+                if (days > 1) {
+                    const d = new Date(j.tgl_pelaksanaan);
+                    d.setDate(d.getDate() + days);
+                    endStr = d.toISOString().substring(0, 10);
+                }
+            }
+
+            return {
+                title: `${j.unit || 'BC'} - ${j.perusahaan || j.no_wo}`,
+                start: j.tgl_pelaksanaan,
+                end: endStr,
+                backgroundColor: color,
+                borderColor: color,
+                extendedProps: { no_wo: j.no_wo }
+            };
+        });
+
+        const calendar = new FullCalendar.Calendar(el, {
+            locale: 'id',
+            initialView: 'dayGridMonth',
+            height: 'auto',
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: ''
+            },
+            events: events,
+            dateClick: (info) => showDayJobsModal(info.dateStr),
+            eventClick: (info) => {
+                const wo = info.event.extendedProps && info.event.extendedProps.no_wo;
+                if (wo) viewJobDetail(wo);
+            },
+            datesSet: () => {
+                const rightChunk = el.querySelector('.fc-toolbar-chunk:nth-child(3)');
+                if (rightChunk) {
+                    let legendEl = rightChunk.querySelector('#bcCalendarLegend');
+                    if (!legendEl) {
+                        legendEl = document.createElement('div');
+                        legendEl.id = 'bcCalendarLegend';
+                        legendEl.className = 'flex items-center gap-1 flex-wrap justify-end';
+                        rightChunk.appendChild(legendEl);
+                    }
+                    if (legendEl) {
+                        if (isAdminOrGL) {
+                            legendEl.innerHTML = `
+                                <span class="inline-flex items-center gap-1 text-[8px] sm:text-[9px] font-bold text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded shadow-2xs" title="Scheduled / Unscheduled">
+                                    <span>⚪</span> SCH/UNSC
+                                </span>
                                 <span class="inline-flex items-center gap-1 text-[8px] sm:text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded shadow-2xs" title="On Progress">
                                     <span>🔵</span> PROGRES
                                 </span>
