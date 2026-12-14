@@ -507,7 +507,8 @@
     // Ganti dengan VAPID Public Key yang sama dengan Secret VAPID_PUBLIC_KEY di Supabase Edge Function
     const VAPID_PUBLIC_KEY = 'PASTE_VAPID_PUBLIC_KEY_ANDA_DISINI';
     const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
-    const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx5oDgIH3yJX6zqLNCIQiK0-ZITW5073DAZ1o2qBXLwVk6pqpxgiCZk0YyN0_3-ARvA2Q/exec'; 
+    const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx5oDgIH3yJX6zqLNCIQiK0-ZITW5073DAZ1o2qBXLwVk6pqpxgiCZk0YyN0_3-ARvA2Q/exec';
+    const RED_COMPANY_REDIRECT_URL = 'https://script.google.com/a/macros/ppa.co.id/s/AKfycbwFGImVRHM0DuoIK21wUdogBqjc6XDWjrxg0GsoAuXvLUPTXc7L9n2e9uweKFlS7XB8Aw/exec';
 
     /* ========================================================
        PROTEKSI ANTI-ZOMBIE DATA & CACHE VERSIONING OTOMATIS
@@ -852,6 +853,49 @@
             return String(jobOrCompany.warna_wo).toLowerCase();
         }
         return 'biru';
+    }
+
+    function isRedCompanyUser(user) {
+        if (!user) return false;
+        const role = String(user.role || '').toUpperCase().trim();
+        if (role !== 'USER') return false;
+        return getCompanyWoColor(user.perusahaan) === 'merah';
+    }
+
+    function renderRedCompanyRedirectView(user) {
+        return `
+            <div class="min-h-screen w-full flex items-center justify-center bg-slate-50 p-4">
+                <div class="max-w-md w-full bg-white border border-slate-200 rounded-2xl shadow-lg p-6 text-center space-y-4">
+                    <div class="w-12 h-12 mx-auto rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center">
+                        <i class="fa-solid fa-arrow-up-right-from-square text-rose-600 text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-black text-slate-800 uppercase">Mengarahkan ke Portal Layanan</h2>
+                        <p class="text-xs text-slate-500 mt-1">
+                            Akun <b>${user.nama_lengkap || user.nrp}</b> (${user.perusahaan || '-'}) sedang dialihkan otomatis ke halaman layanan...
+                        </p>
+                    </div>
+                    <div class="flex items-center justify-center gap-2 text-cyan-600 text-xs font-bold">
+                        <i class="fa-solid fa-circle-notch fa-spin"></i>
+                        <span>Mohon tunggu sebentar...</span>
+                    </div>
+                    <div class="pt-2 flex flex-col gap-2">
+                        <a href="${RED_COMPANY_REDIRECT_URL}" class="w-full bg-[#0891b2] hover:bg-cyan-700 text-white font-bold py-2.5 px-4 rounded-lg text-xs transition-colors shadow-sm inline-flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-external-link-alt"></i> Buka Halaman Sekarang
+                        </a>
+                        <button type="button" onclick="handleLogout()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2 px-4 rounded-lg text-xs transition-colors cursor-pointer">
+                            <i class="fa-solid fa-right-from-bracket mr-1"></i> Keluar / Ganti Akun
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function triggerRedCompanyRedirect() {
+        if (window._redCompanyRedirecting) return;
+        window._redCompanyRedirecting = true;
+        window.location.href = RED_COMPANY_REDIRECT_URL;
     }
 
     async function setCompanyWoColor(companyName, color) {
@@ -3398,6 +3442,12 @@
         const settings = getSettings();
 
         if (!user) { app.innerHTML = getAuthView(); return; }
+        // Jika akun USER berasal dari perusahaan bertanda MERAH, langsung arahkan ke link tujuan
+        if (isRedCompanyUser(user)) {
+            app.innerHTML = renderRedCompanyRedirectView(user);
+            triggerRedCompanyRedirect();
+            return;
+        }
         const isMobile = window.innerWidth < 768;
 
         const mainContentEl = document.getElementById('mainTabContentArea');
@@ -4344,7 +4394,11 @@
             } catch(err) {
                 userOrderFleetMode = null;
             }
-            mpFleetMode = null; 
+            mpFleetMode = null;
+            if (isRedCompanyUser(user)) {
+                renderApp(false);
+                return;
+            }
             renderApp(false);
             syncWebPushSubscriptionToSupabase(false);
         } else {
@@ -4353,6 +4407,7 @@
     }
 
     function handleLogout() { 
+        window._redCompanyRedirecting = false;
         deactivateWebPushSubscription();
         userOrderFleetMode = null;
         mpFleetMode = null;
