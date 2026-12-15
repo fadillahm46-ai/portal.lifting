@@ -962,7 +962,8 @@
                 "Final Inspeksi": j.final_inspeksi || '',
                 "Kendala Lapangan": cleanKendalaText((j.alasan_telat || '') + ' ' + (j.alasan_overtime || '')),
                 "Status Berkas": (j.berkas_pdf_url && String(j.berkas_pdf_url).trim() !== '') ? 'Sudah Upload' : 'Belum Upload',
-                "Link Berkas PDF": j.berkas_pdf_url || ''
+                "Link Berkas PDF": getDrivePdfViewUrl(j.berkas_pdf_url),
+                "Link Download PDF": getDriveDownloadUrl(j.berkas_pdf_url)
             }));
 
             const ws = XLSX.utils.json_to_sheet(excelData);

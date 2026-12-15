@@ -66,6 +66,7 @@
     const VAPID_PUBLIC_KEY = 'PASTE_VAPID_PUBLIC_KEY_ANDA_DISINI';
     const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
     const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx5oDgIH3yJX6zqLNCIQiK0-ZITW5073DAZ1o2qBXLwVk6pqpxgiCZk0YyN0_3-ARvA2Q/exec';
+    const GOOGLE_PDF_SCRIPT_URL = ''; // Opsional: isi jika Web App GAS PDF memakai deployment berbeda; kosong = ikut GOOGLE_SCRIPT_URL
     const GAS_API_SECRET = 'PPA_LIFTING_DRIVE_2026_SEC';
     const RED_COMPANY_REDIRECT_URL = 'https://script.google.com/a/macros/ppa.co.id/s/AKfycbwFGImVRHM0DuoIK21wUdogBqjc6XDWjrxg0GsoAuXvLUPTXc7L9n2e9uweKFlS7XB8Aw/exec';
 
@@ -87,6 +88,30 @@
         const s = String(url).trim();
         if (/^https?:\/\//i.test(s)) return s;
         return '';
+    }
+
+    function extractGoogleDriveFileId(url) {
+        const s = String(url || '').trim();
+        if (!s) return '';
+        const matchD = s.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        if (matchD && matchD[1]) return matchD[1];
+        const matchId = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        if (matchId && matchId[1]) return matchId[1];
+        return '';
+    }
+
+    function getDrivePdfViewUrl(url) {
+        const safe = safeExternalUrl(url);
+        if (!safe) return '';
+        const fileId = extractGoogleDriveFileId(safe);
+        return fileId ? `https://drive.google.com/file/d/${fileId}/view` : safe;
+    }
+
+    function getDriveDownloadUrl(url) {
+        const safe = safeExternalUrl(url);
+        if (!safe) return '';
+        const fileId = extractGoogleDriveFileId(safe);
+        return fileId ? `https://drive.google.com/uc?export=download&id=${fileId}` : safe;
     }
 
     /* ========================================================

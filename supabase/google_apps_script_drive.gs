@@ -69,10 +69,14 @@ function doGet(e) {
           const rowWo = String(row[1] || '').trim();
           const rowUrl = String(row[3] || row[2] || '').trim();
           if (rowWo === noWo && rowUrl && rowUrl.indexOf('http') === 0) {
+            const fidMatch = rowUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || rowUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            const fid = fidMatch ? fidMatch[1] : '';
             return jsonOutput_({
               found: true,
               no_wo: noWo,
-              url: rowUrl
+              fileId: fid,
+              url: rowUrl,
+              downloadUrl: fid ? ('https://drive.google.com/uc?export=download&id=' + fid) : rowUrl
             });
           }
         }
@@ -89,7 +93,8 @@ function doGet(e) {
         found: true,
         no_wo: noWo,
         fileId: file.getId(),
-        url: 'https://lh3.googleusercontent.com/d/' + file.getId()
+        url: 'https://lh3.googleusercontent.com/d/' + file.getId(),
+        downloadUrl: 'https://drive.google.com/uc?export=download&id=' + file.getId()
       });
     }
 
@@ -147,11 +152,12 @@ function doPost(e) {
       } catch (_) {}
 
       const viewUrl = 'https://drive.google.com/file/d/' + file.getId() + '/view';
+      const downloadUrl = 'https://drive.google.com/uc?export=download&id=' + file.getId();
 
       // Catat / update log berkas PDF ke sheet BERKAS_PDF di Spreadsheet
       try {
         const pdfSheet = getOrCreateSheet_(ss, PDF_SHEET_NAME, [
-          'Timestamp', 'Kategori', 'No WO', 'Nama File', 'File ID', 'Link PDF'
+          'Timestamp', 'Kategori', 'No WO', 'Nama File', 'File ID', 'Link PDF', 'Link Download'
         ]);
         const rows = pdfSheet.getDataRange().getValues();
         let updatedRowIdx = -1;
@@ -161,7 +167,7 @@ function doPost(e) {
             break;
           }
         }
-        const rowData = [new Date(), category || 'rental', noWo, file.getName(), file.getId(), viewUrl];
+        const rowData = [new Date(), category || 'rental', noWo, file.getName(), file.getId(), viewUrl, downloadUrl];
         if (updatedRowIdx > 0) {
           pdfSheet.getRange(updatedRowIdx, 1, 1, rowData.length).setValues([rowData]);
         } else {
@@ -176,7 +182,8 @@ function doPost(e) {
         no_wo: noWo,
         fileId: file.getId(),
         fileName: file.getName(),
-        url: viewUrl
+        url: viewUrl,
+        downloadUrl: downloadUrl
       });
     }
 
@@ -190,6 +197,7 @@ function doPost(e) {
     } catch (_) {}
 
     const fotoUrl = 'https://lh3.googleusercontent.com/d/' + fotoFile.getId();
+    const fotoDownloadUrl = 'https://drive.google.com/uc?export=download&id=' + fotoFile.getId();
 
     try {
       const fotoSheet = getOrCreateSheet_(ss, SHEET_NAME, [
@@ -204,7 +212,8 @@ function doPost(e) {
       no_wo: noWo,
       fileId: fotoFile.getId(),
       fileName: fotoFile.getName(),
-      url: fotoUrl
+      url: fotoUrl,
+      downloadUrl: fotoDownloadUrl
     });
   } catch (err) {
     return jsonOutput_({ status: 'error', message: String(err) });

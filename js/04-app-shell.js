@@ -211,7 +211,7 @@
 
             <!-- MODAL UPLOAD & LIHAT BERKAS PDF REKAPAN (ADMIN / GL) -->
             <div id="uploadBerkasModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-[145] hidden p-3">
-                <div class="bg-white rounded-xl shadow-2xl w-full max-w-[420px] overflow-hidden flex flex-col">
+                <div class="bg-white rounded-xl shadow-2xl w-full max-w-[440px] max-h-[92vh] overflow-hidden flex flex-col">
                     <div class="p-3.5 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
                         <h3 class="font-bold text-slate-800 text-xs flex items-center gap-1.5 uppercase">
                             <i class="fa-solid fa-file-pdf text-rose-600"></i>
@@ -219,7 +219,7 @@
                         </h3>
                         <button type="button" onclick="document.getElementById('uploadBerkasModal').classList.add('hidden')" class="text-slate-400 hover:text-red-500 cursor-pointer"><i class="fa-solid fa-times text-sm"></i></button>
                     </div>
-                    <form onsubmit="submitUploadBerkasPdf(event)" class="p-4 space-y-3">
+                    <form onsubmit="submitUploadBerkasPdf(event)" class="p-4 space-y-3 overflow-y-auto hide-scrollbar">
                         <input type="hidden" id="berkasTargetWo">
                         <input type="hidden" id="berkasTargetMode">
 
@@ -239,6 +239,8 @@
                         </div>
 
                         <div id="berkasCurrentStatusBox" class="rounded-lg p-2.5 text-[10px] border"></div>
+
+                        <div id="berkasPhotoLinkBox" class="rounded-lg p-2.5 text-[10px] border border-slate-200 bg-slate-50 space-y-1.5"></div>
 
                         <div class="bg-cyan-50/70 border border-cyan-200 rounded-lg p-2.5">
                             <div class="text-[9px] font-bold text-cyan-700 uppercase tracking-wider mb-1">

@@ -610,6 +610,31 @@
                 <div class="text-[8px] font-bold text-slate-400 uppercase mb-0.5">DESKRIPSI</div>
                 <div class="bg-slate-50 border border-slate-100 p-1.5 rounded-sm text-[10px] text-slate-600">${escapeHtml(job.deskripsi)}</div>
             </div>
+
+            ${(() => {
+                const detailPdfView = getDrivePdfViewUrl(job.berkas_pdf_url);
+                const detailPdfDown = getDriveDownloadUrl(job.berkas_pdf_url);
+                if (!detailPdfView) return '';
+                return `
+                <div class="mb-3 bg-emerald-50 border border-emerald-200 rounded-md p-2 text-[10px] space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                        <span class="font-bold text-emerald-800 uppercase text-[9px] flex items-center gap-1"><i class="fa-solid fa-file-pdf text-rose-600"></i> Berkas PDF Rekapan</span>
+                        <div class="flex items-center gap-1">
+                            <a href="${escapeHtml(detailPdfView)}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-0.5 rounded text-[9px] inline-flex items-center gap-1">
+                                <i class="fa-solid fa-up-right-from-square"></i> Buka PDF
+                            </a>
+                            <a href="${escapeHtml(detailPdfDown)}" target="_blank" rel="noopener noreferrer" download class="bg-cyan-600 hover:bg-cyan-700 text-white font-bold px-2 py-0.5 rounded text-[9px] inline-flex items-center gap-1">
+                                <i class="fa-solid fa-download"></i> Download
+                            </a>
+                            <button type="button" onclick="copyText('${escapeHtml(detailPdfView)}', 'Link PDF')" class="bg-white hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold px-2 py-0.5 rounded text-[9px] inline-flex items-center gap-1 cursor-pointer">
+                                <i class="fa-regular fa-copy"></i> Salin
+                            </button>
+                        </div>
+                    </div>
+                    ${job.berkas_pdf_name ? `<div class="font-mono text-[9px] text-emerald-700 break-all">${escapeHtml(job.berkas_pdf_name)}</div>` : ''}
+                    <a href="${escapeHtml(detailPdfView)}" target="_blank" rel="noopener noreferrer" class="block font-mono text-[9px] text-cyan-700 hover:underline break-all bg-white/80 border border-emerald-100 rounded px-1.5 py-1">${escapeHtml(detailPdfView)}</a>
+                </div>`;
+            })()}
             
             ${fotoHtml}
             
@@ -658,20 +683,35 @@
             badge.innerText = 'Tersedia';
             badge.className = 'text-[8px] text-emerald-600 font-bold';
         }
-        const isBase64 = url.startsWith('data:image');
+        const safeUrl = safeExternalUrl(url) || (String(url || '').startsWith('data:image') ? String(url) : '');
+        const isBase64 = safeUrl.startsWith('data:image');
+        const downloadUrl = isBase64 ? safeUrl : getDriveDownloadUrl(safeUrl);
         container.innerHTML = `
             <div class="flex flex-col items-center gap-1.5 w-full">
-                <img src="${url}" alt="Foto ${no_wo}" class="max-h-48 max-w-full rounded border border-slate-200 object-contain shadow-xs cursor-zoom-in hover:opacity-95 transition-opacity" onclick="openImageViewer('${url}')">
-                <div class="flex gap-2">
-                    <button type="button" onclick="openImageViewer('${url}')" class="text-[9px] text-cyan-600 hover:text-cyan-800 font-semibold underline flex items-center gap-1">
+                <img src="${escapeHtml(safeUrl)}" alt="Foto ${escapeHtml(no_wo)}" class="max-h-48 max-w-full rounded border border-slate-200 object-contain shadow-xs cursor-zoom-in hover:opacity-95 transition-opacity" onclick="openImageViewer('${escapeHtml(safeUrl)}')">
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <button type="button" onclick="openImageViewer('${escapeHtml(safeUrl)}')" class="text-[9px] text-cyan-600 hover:text-cyan-800 font-semibold underline flex items-center gap-1 cursor-pointer">
                         <i class="fa-solid fa-magnifying-glass-plus"></i> Perbesar
                     </button>
                     ${!isBase64 ? `
                     <span class="text-slate-300">|</span>
-                    <a href="${url}" target="_blank" rel="noopener noreferrer" class="text-[9px] text-blue-600 hover:text-blue-800 font-semibold underline flex items-center gap-1">
+                    <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="text-[9px] text-blue-600 hover:text-blue-800 font-semibold underline flex items-center gap-1">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Foto Asli
-                    </a>` : ''}
+                    </a>
+                    <span class="text-slate-300">|</span>
+                    <a href="${escapeHtml(downloadUrl)}" target="_blank" rel="noopener noreferrer" download class="text-[9px] text-emerald-600 hover:text-emerald-800 font-semibold underline flex items-center gap-1">
+                        <i class="fa-solid fa-download"></i> Download
+                    </a>
+                    <span class="text-slate-300">|</span>
+                    <button type="button" onclick="copyText('${escapeHtml(safeUrl)}', 'URL Foto')" class="text-[9px] text-slate-600 hover:text-slate-800 font-semibold underline flex items-center gap-1 cursor-pointer">
+                        <i class="fa-regular fa-copy"></i> Salin URL
+                    </button>` : ''}
                 </div>
+                ${!isBase64 && safeUrl ? `
+                <div class="w-full bg-white border border-slate-200 rounded px-2 py-1 text-left">
+                    <span class="text-[8px] font-bold text-slate-400 uppercase block">URL Foto:</span>
+                    <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="font-mono text-[8.5px] text-blue-600 hover:underline break-all">${escapeHtml(safeUrl)}</a>
+                </div>` : ''}
             </div>
         `;
     }
