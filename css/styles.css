@@ -1,0 +1,399 @@
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        html, body {
+            overscroll-behavior-y: contain;
+            -webkit-overflow-scrolling: touch;
+        }
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #334155; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .pwd-toggle:hover { color: #0891b2; }
+        .chart-bar { transition: width 0.8s ease-out; }
+        
+        /* Animasi perpindahan halaman dan ikon dinonaktifkan agar perpindahan menu instan dan responsif */
+        .page-flip-anim { animation: none !important; transform: none !important; }
+        .nav-active { background-color: #ecfeff; color: #0891b2 !important; }
+
+        @keyframes popIn {
+            0% { transform: scale(0.6); opacity: 0; }
+            80% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in { animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        /* Matikan splash screen di Web PC/Desktop */
+        @media (min-width: 768px) {
+            #custom-splash {
+                display: none !important;
+            }
+        }
+
+        #custom-splash {
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100vw; 
+            height: 100vh;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            z-index: 9999; 
+            transition: opacity 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        /* Dynamic Font Sizing (4 Tingkat Ukuran) */
+        html.font-size-original, html.font-size-small { font-size: 100%; }
+        html.font-size-sedang { font-size: 112%; }
+        html.font-size-besar, html.font-size-medium { font-size: 125%; }
+        html.font-size-sangat-besar, html.font-size-large { font-size: 150%; }
+
+        /* Level 1: Sedang (+12%) */
+        html.font-size-sedang .text-\[8px\] { font-size: 9px !important; }
+        html.font-size-sedang .text-\[9px\] { font-size: 10px !important; }
+        html.font-size-sedang .text-\[10px\] { font-size: 11.2px !important; }
+        html.font-size-sedang .text-\[11px\] { font-size: 12.3px !important; }
+        html.font-size-sedang .text-\[13px\] { font-size: 14.5px !important; }
+        html.font-size-sedang .text-xs { font-size: 0.84rem !important; }
+        html.font-size-sedang .text-sm { font-size: 0.98rem !important; }
+
+        /* Level 2: Besar (+25%) */
+        html.font-size-besar .text-\[8px\], html.font-size-medium .text-\[8px\] { font-size: 10px !important; }
+        html.font-size-besar .text-\[9px\], html.font-size-medium .text-\[9px\] { font-size: 11.25px !important; }
+        html.font-size-besar .text-\[10px\], html.font-size-medium .text-\[10px\] { font-size: 12.5px !important; }
+        html.font-size-besar .text-\[11px\], html.font-size-medium .text-\[11px\] { font-size: 13.75px !important; }
+        html.font-size-besar .text-\[13px\], html.font-size-medium .text-\[13px\] { font-size: 16.25px !important; }
+        html.font-size-besar .text-xs, html.font-size-medium .text-xs { font-size: 0.9375rem !important; }
+        html.font-size-besar .text-sm, html.font-size-medium .text-sm { font-size: 1.09375rem !important; }
+
+        /* Level 3: Sangat Besar (+50%) */
+        html.font-size-sangat-besar .text-\[8px\], html.font-size-large .text-\[8px\] { font-size: 12px !important; }
+        html.font-size-sangat-besar .text-\[9px\], html.font-size-large .text-\[9px\] { font-size: 13.5px !important; }
+        html.font-size-sangat-besar .text-\[10px\], html.font-size-large .text-\[10px\] { font-size: 15px !important; }
+        html.font-size-sangat-besar .text-\[11px\], html.font-size-large .text-\[11px\] { font-size: 16.5px !important; }
+        html.font-size-sangat-besar .text-\[13px\], html.font-size-large .text-\[13px\] { font-size: 19.5px !important; }
+        html.font-size-sangat-besar .text-xs, html.font-size-large .text-xs { font-size: 1.125rem !important; }
+        html.font-size-sangat-besar .text-sm, html.font-size-large .text-sm { font-size: 1.3125rem !important; }
+
+        /* FullCalendar Custom Theme */
+        .fc .fc-toolbar-title { font-size: 13px !important; font-weight: bold; color: #0891b2; text-transform: uppercase; text-align: center !important; }
+        .fc-theme-standard th { background-color: #0891b2; color: white; padding: 6px 0; border-color: #0891b2; text-transform: uppercase; font-size: 10px; }
+        .fc-daygrid-day-number { font-size: 11px; font-weight: bold; color: #334155; width: 100%; text-align: center; margin-top: 4px; text-decoration: none !important; }
+        .fc-button-primary { background-color: #0891b2 !important; border-color: #0891b2 !important; font-size: 10px !important; font-weight: bold !important; text-transform: capitalize !important; }
+        .fc-button-primary:hover { background-color: #0e7490 !important; }
+        .fc-daygrid-day-frame { cursor: pointer !important; transition: background-color 0.2s; }
+        .fc-daygrid-day-frame:hover { background-color: rgba(8, 145, 178, 0.05); }
+        .fc-daygrid-day.fc-day-today { background-color: #f0fdfa !important; }
+        .fc-event, .fc-event-main { pointer-events: none !important; cursor: default !important; border: none !important; border-radius: 2px; color: #000000 !important; }
+        .fc-event-main { padding: 2px !important; overflow: hidden !important; }
+        .fc-event-title {
+            pointer-events: none !important;
+            cursor: default !important;
+            border: none !important;
+            padding: 1px 2px;
+            font-size: 9px;
+            font-weight: bold;
+            text-align: left;
+            color: #000000 !important;
+            white-space: normal !important;
+            display: -webkit-box !important;
+            -webkit-line-clamp: 2 !important;
+            -webkit-box-orient: vertical !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            word-break: break-word !important;
+            line-height: 1.25 !important;
+            max-height: 2.6em !important;
+        }
+        .fc-daygrid-more-link { font-size: 9px !important; font-weight: 700 !important; color: #0891b2 !important; text-decoration: none !important; padding: 1px 5px !important; background-color: #ecfeff !important; border: 1px solid #cffafe !important; border-radius: 4px !important; display: inline-block !important; margin: 2px 0 1px 2px !important; transition: all 0.2s !important; }
+        .fc-daygrid-more-link:hover { background-color: #cffafe !important; color: #0e7490 !important; }
+
+        /* Sticky Table Header */
+        .table-sticky-header th {
+            position: sticky;
+            top: 0;
+            z-index: 25;
+            background-color: #f1f5f9;
+            box-shadow: inset 0 -1px 0 #cbd5e1, 0 -2px 0 0 #f1f5f9;
+        }
+        @media (max-width: 767px) {
+            #monitoringTableContainer {
+                overflow-x: clip;
+                overflow-y: visible;
+            }
+            .table-sticky-header th {
+                top: -1px;
+            }
+        }
+
+        /* Pembatasan deskripsi tabel maksimal 2 baris dengan elipsis (...) */
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-word;
+        }
+
+        /* ========================================================
+           CURVED NOTCH BOTTOM NAVIGATION BAR (KHUSUS MODE HP)
+           TRANSISI AIR MENGALIR TANPA GARIS BIRU LUAR
+           ======================================================== */
+        .curved-nav-wrapper {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            width: 100%;
+            background-color: #ffffff;
+            box-shadow: 0 -3px 20px rgba(0, 0, 0, 0.06), 0 -1px 2px rgba(0, 0, 0, 0.03);
+            border-top: none;
+            z-index: 40;
+            user-select: none;
+            overflow: visible;
+        }
+
+        /* Dudukan Lekukan Air (Notch Cradle) yang Meluncur Halus */
+        .curved-notch-cradle {
+            position: absolute;
+            top: -1px;
+            left: 0;
+            height: 26px;
+            pointer-events: none;
+            transition: transform 0.48s cubic-bezier(0.34, 1.35, 0.52, 1);
+            z-index: 41;
+            will-change: transform;
+        }
+
+        /* SVG Cekungan Gelombang Air (Bersih Tanpa Garis Luar) */
+        .water-notch-svg {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 84px;
+            height: 24px;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.03));
+            transition: filter 0.3s ease;
+        }
+
+        /* Gelembung Tetesan Air Aktif Mengambang (Floating 3D Liquid Droplet) */
+        .curved-active-bubble {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 32% 26%, #22d3ee 0%, #0891b2 55%, #0e7490 100%);
+            box-shadow: 
+                0 8px 22px rgba(8, 145, 178, 0.45),
+                0 2px 6px rgba(8, 145, 178, 0.3),
+                inset 0 2.5px 5px rgba(255, 255, 255, 0.7),
+                inset 0 -3px 6px rgba(14, 116, 144, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: 1.25rem;
+            z-index: 43;
+            transition: transform 0.48s cubic-bezier(0.34, 1.35, 0.55, 1);
+            will-change: transform;
+            pointer-events: none !important;
+        }
+
+        /* Pantulan Kilau Air Permukaan (Water Surface Specular Highlight) */
+        .curved-active-bubble::before {
+            content: '';
+            position: absolute;
+            top: 4px;
+            left: 10px;
+            width: 17px;
+            height: 8px;
+            border-radius: 50%;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 100%);
+            transform: rotate(-25deg);
+            pointer-events: none;
+        }
+
+        /* Kilau Sekunder Bawah Tetesan Air */
+        .curved-active-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: 4px;
+            right: 12px;
+            width: 8px;
+            height: 4px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.35);
+            pointer-events: none;
+        }
+
+        /* Riak Gelombang Air (Concentric Water Ripple) */
+        .water-ripple-wave {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 2px solid rgba(34, 211, 238, 0.65);
+            pointer-events: none;
+            opacity: 0;
+            z-index: 42;
+        }
+
+        .water-ripple-wave.ripple-active {
+            animation: waterRippleExpand 0.65s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+        }
+
+        @keyframes waterRippleExpand {
+            0% {
+                transform: translateX(-50%) scale(0.85);
+                opacity: 0.85;
+                border-color: rgba(34, 211, 238, 0.85);
+            }
+            50% {
+                opacity: 0.45;
+            }
+            100% {
+                transform: translateX(-50%) scale(1.68);
+                opacity: 0;
+                border-color: rgba(8, 145, 178, 0);
+            }
+        }
+
+        /* Deformasi Aliran Cairan ke Kanan (Liquid Flow Stretch Right) */
+        .bubble-moving-right {
+            animation: liquidFlowRight 0.48s cubic-bezier(0.34, 1.35, 0.55, 1) forwards;
+        }
+        @keyframes liquidFlowRight {
+            0% { transform: translateX(-50%) scale(1) rotate(0deg); }
+            30% { transform: translateX(-50%) scale(1.22, 0.82) rotate(8deg) skewX(-10deg); }
+            65% { transform: translateX(-50%) scale(0.9, 1.14) rotate(-3deg); }
+            85% { transform: translateX(-50%) scale(1.04, 0.96) rotate(1deg); }
+            100% { transform: translateX(-50%) scale(1) rotate(0deg); }
+        }
+
+        /* Deformasi Aliran Cairan ke Kiri (Liquid Flow Stretch Left) */
+        .bubble-moving-left {
+            animation: liquidFlowLeft 0.48s cubic-bezier(0.34, 1.35, 0.55, 1) forwards;
+        }
+        @keyframes liquidFlowLeft {
+            0% { transform: translateX(-50%) scale(1) rotate(0deg); }
+            30% { transform: translateX(-50%) scale(1.22, 0.82) rotate(-8deg) skewX(10deg); }
+            65% { transform: translateX(-50%) scale(0.9, 1.14) rotate(3deg); }
+            85% { transform: translateX(-50%) scale(1.04, 0.96) rotate(-1deg); }
+            100% { transform: translateX(-50%) scale(1) rotate(0deg); }
+        }
+
+        /* Efek Tetesan Air Jatuh (Water Drop Pop In) */
+        @keyframes waterDropPop {
+            0% { transform: scale(0.5) translateY(-8px); opacity: 0; }
+            50% { transform: scale(1.15) translateY(2px); opacity: 1; }
+            75% { transform: scale(0.94) translateY(-1px); }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .animate-water-drop {
+            animation: waterDropPop 0.42s cubic-bezier(0.34, 1.45, 0.64, 1) forwards;
+        }
+
+        .curved-nav-item {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 60px;
+            transition: color 0.25s ease;
+            z-index: 43;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+        .curved-nav-item:active i {
+            transform: scale(0.88);
+            transition: transform 0.15s ease;
+        }
+
+        /* Tata letak simetris 3 kolom: Kiri (Navigasi), Tengah (Bulan & Tahun), Kanan (Legenda) */
+        @media (min-width: 641px) {
+            .fc .fc-toolbar {
+                display: grid !important;
+                grid-template-columns: 1fr auto 1fr !important;
+                align-items: center !important;
+                gap: 8px !important;
+            }
+            .fc .fc-toolbar-chunk:nth-child(1) {
+                display: flex !important;
+                align-items: center !important;
+                gap: 6px !important;
+                justify-self: start !important;
+            }
+            .fc .fc-toolbar-chunk:nth-child(2) {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                justify-self: center !important;
+                text-align: center !important;
+            }
+            .fc .fc-toolbar-chunk:nth-child(3) {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: flex-end !important;
+                justify-self: end !important;
+                gap: 6px !important;
+            }
+        }
+
+        /* Penataan responsif untuk layar HP kecil */
+        @media (max-width: 640px) {
+            .fc .fc-toolbar {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                justify-content: space-between !important;
+                align-items: center !important;
+                gap: 6px !important;
+                margin-bottom: 8px !important;
+            }
+            /* Baris 1: Judul Bulan & Tahun berada di atas dan tepat di tengah (center) */
+            .fc .fc-toolbar-chunk:nth-child(2) {
+                order: 1 !important;
+                width: 100% !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                text-align: center !important;
+                margin: 0 auto 4px auto !important;
+            }
+            .fc .fc-toolbar-title {
+                font-size: 13px !important;
+                text-align: center !important;
+                width: 100% !important;
+            }
+            /* Baris 2 Kiri: Tombol navigasi (< > dan Hari Ini) */
+            .fc .fc-toolbar-chunk:nth-child(1) {
+                order: 2 !important;
+                display: flex !important;
+                align-items: center !important;
+                gap: 3px !important;
+            }
+            /* Baris 2 Kanan: Keterangan status di bawah berdampingan dengan tombol navigasi */
+            .fc .fc-toolbar-chunk:nth-child(3) {
+                order: 3 !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: flex-end !important;
+                gap: 3px !important;
+                flex: 1 !important;
+            }
+            #bcCalendarLegend {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                justify-content: flex-end !important;
+                gap: 3px !important;
+            }
+            #bcCalendarLegend span {
+                font-size: 8px !important;
+                padding: 2px 4px !important;
+            }
+        }

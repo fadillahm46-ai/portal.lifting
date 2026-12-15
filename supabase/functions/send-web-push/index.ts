@@ -64,6 +64,15 @@ function isMpRole(role: string): boolean {
   return ["MANPOWER", "MP", "OPERATOR", "RIGGER"].includes(role);
 }
 
+function getTodayWitaDateString(): string {
+  // Waktu WITA (UTC+8) dengan batas shift 05:00 pagi mengikuti aplikasi
+  const witaNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  if (witaNow.getUTCHours() < 5) {
+    witaNow.setUTCDate(witaNow.getUTCDate() - 1);
+  }
+  return witaNow.toISOString().substring(0, 10);
+}
+
 function buildNotificationsForSub(
   sub: PushSub,
   eventType: string,
@@ -142,6 +151,11 @@ function buildNotificationsForSub(
 
   // 2. NOTIFIKASI UNTUK MANPOWER (OPERATOR & RIGGER)
   if (isMpRole(role) && isAssignedToMe) {
+    // Pekerjaan bertanggal masa depan (besok/minggu depan) tidak membunyikan HP MP sampai harinya tiba
+    const schedDate = newRec.tgl_pelaksanaan ? String(newRec.tgl_pelaksanaan).substring(0, 10) : "";
+    if (schedDate && /^\d{4}-\d{2}-\d{2}$/.test(schedDate) && schedDate > getTodayWitaDateString()) {
+      return null;
+    }
     const isActiveState = ["OPEN", "ON PROGRESS", "SCHEDULED"].includes(String(newRec.status || ""));
     if ((eventType === "INSERT" || newlyAssigned || (statusChanged && isActiveState)) && isActiveState) {
       return {

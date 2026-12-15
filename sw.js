@@ -1,10 +1,22 @@
 // sw.js - Service Worker untuk Portal Lifting PPA
-const CACHE_NAME = 'portal-lifting-v8';
+const CACHE_NAME = 'portal-lifting-v27';
 const APP_ICON_URL = 'https://lh3.googleusercontent.com/d/1hQZopiZU-_bQC9aRmyZndlmEF--k4h5U';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './css/styles.css',
+  './js/01-config.js',
+  './js/02-notifications.js',
+  './js/03-sync-supabase.js',
+  './js/04-app-shell.js',
+  './js/05-auth-profile.js',
+  './js/06-master-data.js',
+  './js/07-dashboard.js',
+  './js/08-monitoring.js',
+  './js/09-manpower.js',
+  './js/10-order-form.js',
+  './js/11-calendar-init.js'
 ];
 
 // Install Event: Pre-cache aset inti terbaru (paksa ambil versi segar dari server)
