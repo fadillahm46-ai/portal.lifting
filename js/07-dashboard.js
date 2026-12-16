@@ -932,39 +932,57 @@
         }
 
         if (typeof XLSX !== 'undefined') {
-            const excelData = jobs.map((j, index) => ({
-                "No": index + 1,
-                "No WO": j.no_wo || '',
-                "Timestamp": formatLocalTimestamp(j.timestamp),
-                "Kategori": j.kategori || '',
-                "NRP Pemohon": j.nrp_pemohon || '',
-                "Nama Pemohon": j.nama_pemohon || '',
-                "Perusahaan": j.perusahaan || '',
-                "Departemen": j.departemen || '',
-                "Section": j.section || '',
-                "No WA": j.no_wa || '',
-                "Tgl Pelaksanaan": j.tgl_pelaksanaan ? formatDisplayDate(j.tgl_pelaksanaan) : '',
-                "Jam Pelaksanaan": j.jam_pelaksanaan || '',
-                "Shift": j.shift || '',
-                "Durasi Request": j.durasi_request || '',
-                "Lokasi Asal": j.lokasi_angkat || '',
-                "Lokasi Tujuan": j.lokasi_tujuan || '',
-                "Deskripsi": j.deskripsi || '',
-                "Status": j.status || '',
-                "GL": j.gl || '',
-                "Unit": j.unit || '',
-                "Operator": j.operator || '',
-                "Rigger 1": j.rigger || '',
-                "Rigger 2": j.rigger2 || '',
-                "Jam Start Aktual": j.jam_start_aktual || '',
-                "Jam End Aktual": j.jam_end_aktual || '',
-                "Durasi Aktual": j.durasi_aktual || '',
-                "Final Inspeksi": j.final_inspeksi || '',
-                "Kendala Lapangan": cleanKendalaText((j.alasan_telat || '') + ' ' + (j.alasan_overtime || '')),
-                "Status Berkas": (j.berkas_pdf_url && String(j.berkas_pdf_url).trim() !== '') ? 'Sudah Upload' : 'Belum Upload',
-                "Link Berkas PDF": getDrivePdfViewUrl(j.berkas_pdf_url),
-                "Link Download PDF": getDriveDownloadUrl(j.berkas_pdf_url)
-            }));
+            const excelData = jobs.map((j, index) => {
+                const baseRow = {
+                    "No": index + 1,
+                    "No WO": j.no_wo || '',
+                    "Timestamp": formatLocalTimestamp(j.timestamp),
+                    "Kategori": j.kategori || '',
+                    "NRP Pemohon": j.nrp_pemohon || '',
+                    "Nama Pemohon": j.nama_pemohon || '',
+                    "Perusahaan": j.perusahaan || '',
+                    "Departemen": j.departemen || '',
+                    "Section": j.section || '',
+                    "No WA": j.no_wa || '',
+                    "Tgl Pelaksanaan": j.tgl_pelaksanaan ? formatDisplayDate(j.tgl_pelaksanaan) : '',
+                    "Jam Pelaksanaan": j.jam_pelaksanaan || '',
+                    "Shift": j.shift || '',
+                    "Durasi Request": j.durasi_request || '',
+                    "Lokasi Asal": j.lokasi_angkat || '',
+                    "Lokasi Tujuan": j.lokasi_tujuan || '',
+                    "Deskripsi": j.deskripsi || '',
+                    "Status": j.status || '',
+                    "GL": j.gl || '',
+                    "Unit": j.unit || '',
+                    "Operator": j.operator || '',
+                    "Rigger 1": j.rigger || '',
+                    "Rigger 2": j.rigger2 || '',
+                    "Jam Start Aktual": j.jam_start_aktual || '',
+                    "Jam End Aktual": j.jam_end_aktual || '',
+                    "Durasi Aktual": j.durasi_aktual || '',
+                    "Final Inspeksi": j.final_inspeksi || '',
+                    "Kendala Lapangan": cleanKendalaText((j.alasan_telat || '') + ' ' + (j.alasan_overtime || ''))
+                };
+                if (currentTab === 'rekapan_bigcrane') {
+                    const bcUrl = getDrivePdfViewUrl(j.berkas_bc_pdf_url);
+                    baseRow["Status Berkas"] = bcUrl ? 'Sudah Upload' : 'Belum Upload';
+                    baseRow["Link Berkas PDF"] = bcUrl;
+                    baseRow["Link Download PDF"] = getDriveDownloadUrl(j.berkas_bc_pdf_url);
+                } else if (currentTab === 'rekapan_rental') {
+                    const rentalUrl = getDrivePdfViewUrl(j.berkas_pdf_url);
+                    baseRow["Status Berkas"] = rentalUrl ? 'Sudah Upload' : 'Belum Upload';
+                    baseRow["Link Berkas PDF"] = rentalUrl;
+                    baseRow["Link Download PDF"] = getDriveDownloadUrl(j.berkas_pdf_url);
+                } else {
+                    const rentalUrl = getDrivePdfViewUrl(j.berkas_pdf_url);
+                    const bcUrl = getDrivePdfViewUrl(j.berkas_bc_pdf_url);
+                    baseRow["Status Berkas Rental"] = rentalUrl ? 'Sudah Upload' : 'Belum Upload';
+                    baseRow["Link Berkas Rental"] = rentalUrl;
+                    baseRow["Status Berkas Big Crane"] = bcUrl ? 'Sudah Upload' : 'Belum Upload';
+                    baseRow["Link Berkas Big Crane"] = bcUrl;
+                }
+                return baseRow;
+            });
 
             const ws = XLSX.utils.json_to_sheet(excelData);
             const wb = XLSX.utils.book_new();

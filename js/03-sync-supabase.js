@@ -486,8 +486,16 @@
         'rigger', 'rigger2', 'jam_start_aktual', 'jam_end_aktual',
         'durasi_aktual', 'final_inspeksi', 'alasan_telat', 'alasan_overtime'
     ].join(',');
-    const ORDER_SELECT_COLUMNS = `${ORDER_SELECT_COLUMNS_BASE},berkas_pdf_url,berkas_pdf_name,berkas_pdf_uploaded_at`;
+    const ORDER_SELECT_COLUMNS_RENTAL = `${ORDER_SELECT_COLUMNS_BASE},berkas_pdf_url,berkas_pdf_name,berkas_pdf_uploaded_at`;
+    const ORDER_SELECT_COLUMNS = `${ORDER_SELECT_COLUMNS_RENTAL},berkas_bc_pdf_url,berkas_bc_pdf_name,berkas_bc_pdf_uploaded_at`;
     let hasBerkasColumnsInDb = true;
+    let hasBerkasBcColumnsInDb = true;
+
+    function getOrderSelectColumns() {
+        if (hasBerkasColumnsInDb && hasBerkasBcColumnsInDb) return ORDER_SELECT_COLUMNS;
+        if (hasBerkasColumnsInDb) return ORDER_SELECT_COLUMNS_RENTAL;
+        return ORDER_SELECT_COLUMNS_BASE;
+    }
     const USER_SELECT_COLUMNS = 'nrp,nama_lengkap,jabatan,perusahaan,departemen,section,no_wa,role,status_akun';
     const UNIT_STATUS_SELECT_COLUMNS = 'unit_code,is_active,alasan_off,updated_at';
     const COMPANY_STATUS_SELECT_COLUMNS = 'id,nama_perusahaan,warna_wo';
@@ -602,7 +610,7 @@
             try {
                 let useSimpleFallback = false;
                 while (true) {
-                    const selectCols = hasBerkasColumnsInDb ? ORDER_SELECT_COLUMNS : ORDER_SELECT_COLUMNS_BASE;
+                    const selectCols = getOrderSelectColumns();
                     let query = supabaseClient
                         .from('orders')
                         .select(selectCols)
@@ -619,10 +627,23 @@
                     const { data, error } = await query;
                     if (error) {
                         const errStr = String(error.message || error.code || error || '').toLowerCase();
-                        // Fallback otomatis jika kolom berkas_pdf_* belum ditambahkan via SQL
-                        if (hasBerkasColumnsInDb && (errStr.includes('berkas_pdf') || errStr.includes('does not exist') || errStr.includes('42703') || errStr.includes('pgrst204'))) {
+                        // Fallback bertingkat jika kolom berkas_bc_pdf_* atau berkas_pdf_* belum ditambahkan via SQL
+                        if (hasBerkasBcColumnsInDb && errStr.includes('berkas_bc_pdf')) {
+                            console.warn("Kolom berkas_bc_pdf_* belum ada di Supabase, fallback ke kolom Rental.");
+                            hasBerkasBcColumnsInDb = false;
+                            continue;
+                        }
+                        if (hasBerkasColumnsInDb && errStr.includes('berkas_pdf')) {
                             console.warn("Kolom berkas_pdf_* belum ada di Supabase, fallback ke kolom dasar.");
                             hasBerkasColumnsInDb = false;
+                            continue;
+                        }
+                        if ((hasBerkasBcColumnsInDb || hasBerkasColumnsInDb) && (errStr.includes('does not exist') || errStr.includes('42703') || errStr.includes('pgrst204'))) {
+                            if (hasBerkasBcColumnsInDb) {
+                                hasBerkasBcColumnsInDb = false;
+                            } else {
+                                hasBerkasColumnsInDb = false;
+                            }
                             continue;
                         }
                         // Jika filter .or() ditolak skema DB, ulangi sekali dengan filter sederhana tgl_pelaksanaan
@@ -658,14 +679,24 @@
             }
             while (true) {
                 try {
-                    const selectCols = hasBerkasColumnsInDb ? ORDER_SELECT_COLUMNS : ORDER_SELECT_COLUMNS_BASE;
+                    const selectCols = getOrderSelectColumns();
                     const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?select=${selectCols}${filterParams}&order=timestamp.desc&limit=${pageSize}&offset=${from}`, {
                         headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
                     });
                     if (!res.ok) {
                         const errBody = await res.text().catch(() => '');
-                        if (hasBerkasColumnsInDb && (res.status === 400 || errBody.toLowerCase().includes('berkas_pdf'))) {
+                        const lowerBody = errBody.toLowerCase();
+                        if (hasBerkasBcColumnsInDb && lowerBody.includes('berkas_bc_pdf')) {
+                            hasBerkasBcColumnsInDb = false;
+                            continue;
+                        }
+                        if (hasBerkasColumnsInDb && lowerBody.includes('berkas_pdf')) {
                             hasBerkasColumnsInDb = false;
+                            continue;
+                        }
+                        if ((hasBerkasBcColumnsInDb || hasBerkasColumnsInDb) && res.status === 400) {
+                            if (hasBerkasBcColumnsInDb) hasBerkasBcColumnsInDb = false;
+                            else hasBerkasColumnsInDb = false;
                             continue;
                         }
                         break;

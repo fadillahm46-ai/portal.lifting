@@ -8,7 +8,10 @@
 ALTER TABLE public.orders
     ADD COLUMN IF NOT EXISTS berkas_pdf_url TEXT DEFAULT '',
     ADD COLUMN IF NOT EXISTS berkas_pdf_name TEXT DEFAULT '',
-    ADD COLUMN IF NOT EXISTS berkas_pdf_uploaded_at TIMESTAMPTZ;
+    ADD COLUMN IF NOT EXISTS berkas_pdf_uploaded_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS berkas_bc_pdf_url TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS berkas_bc_pdf_name TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS berkas_bc_pdf_uploaded_at TIMESTAMPTZ;
 
 -- Index tambahan agar filter tanggal, status, dan kategori Big Crane semakin cepat
 CREATE INDEX IF NOT EXISTS idx_orders_tgl_pelaksanaan ON public.orders (tgl_pelaksanaan DESC);

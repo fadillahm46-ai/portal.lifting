@@ -128,7 +128,6 @@ function doPost(e) {
     }
 
     const decoded = Utilities.base64Decode(base64Data);
-    const blob = Utilities.newBlob(decoded, mimeType, fileName);
     const rootFolder = getTargetFolder_();
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
 
@@ -137,16 +136,19 @@ function doPost(e) {
     // Disimpan ke subfolder di dalam FOLDER_ID & dicatat di sheet BERKAS_PDF
     // =========================================================================
     if (action === 'upload_pdf' || mimeType === 'application/pdf') {
+      const pdfName = /\.pdf$/i.test(fileName) ? fileName : (fileName + '.pdf');
+      const pdfBlob = Utilities.newBlob(decoded, 'application/pdf', pdfName);
       const subFolderName = (category === 'bigcrane') ? SUBFOLDER_BIGCRANE : SUBFOLDER_RENTAL;
       const targetFolder = getOrCreateSubFolder_(rootFolder, subFolderName);
 
       // Jika sudah ada file lama dengan nama sama di folder tujuan, pindahkan ke trash agar tidak duplikat
-      const oldFiles = targetFolder.getFilesByName(fileName);
+      const oldFiles = targetFolder.getFilesByName(pdfName);
       while (oldFiles.hasNext()) {
         try { oldFiles.next().setTrashed(true); } catch (_) {}
       }
 
-      const file = targetFolder.createFile(blob);
+      const file = targetFolder.createFile(pdfBlob);
+      try { file.setName(pdfName); } catch (_) {}
       try {
         file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       } catch (_) {}
@@ -191,6 +193,7 @@ function doPost(e) {
     // MODE 2: UPLOAD FOTO EVIDENCE ORDER (EXISTING)
     // Disimpan langsung ke FOLDER_ID & dicatat di sheet FOTO_ORDERS
     // =========================================================================
+    const blob = Utilities.newBlob(decoded, mimeType, fileName);
     const fotoFile = rootFolder.createFile(blob);
     try {
       fotoFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);

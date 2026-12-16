@@ -509,9 +509,14 @@
             'jam_pelaksanaan', 'shift', 'durasi_request', 'lokasi_angkat', 
             'lokasi_tujuan', 'deskripsi', 'status', 'gl', 'unit', 'operator', 
             'rigger', 'rigger2', 'jam_start_aktual', 'jam_end_aktual', 
-            'durasi_aktual', 'final_inspeksi', 'alasan_telat', 'alasan_overtime',
-            'berkas_pdf_url', 'berkas_pdf_name', 'berkas_pdf_uploaded_at'
+            'durasi_aktual', 'final_inspeksi', 'alasan_telat', 'alasan_overtime'
         ];
+        if (typeof hasBerkasColumnsInDb === 'undefined' || hasBerkasColumnsInDb) {
+            allowedKeys.push('berkas_pdf_url', 'berkas_pdf_name', 'berkas_pdf_uploaded_at');
+        }
+        if (typeof hasBerkasBcColumnsInDb === 'undefined' || hasBerkasBcColumnsInDb) {
+            allowedKeys.push('berkas_bc_pdf_url', 'berkas_bc_pdf_name', 'berkas_bc_pdf_uploaded_at');
+        }
         const clean = {};
         allowedKeys.forEach(k => {
             if (order[k] !== undefined) clean[k] = order[k];

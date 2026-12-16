@@ -109,12 +109,12 @@
 
             if (filterKategori !== 'ALL') jobs = jobs.filter(j => j.kategori === filterKategori);
 
-            const totalSudahBerkas = jobs.filter(j => !!(j.berkas_pdf_url && String(j.berkas_pdf_url).trim() !== '')).length;
+            const totalSudahBerkas = jobs.filter(j => !!getDrivePdfViewUrl(getJobBerkasByMode(j, viewMode).url)).length;
             const totalBelumBerkas = jobs.length - totalSudahBerkas;
 
             if (isRekapan && filterBerkas !== 'ALL') {
                 jobs = jobs.filter(j => {
-                    const hasPdf = !!(j.berkas_pdf_url && String(j.berkas_pdf_url).trim() !== '');
+                    const hasPdf = !!getDrivePdfViewUrl(getJobBerkasByMode(j, viewMode).url);
                     return filterBerkas === 'UPLOADED' ? hasPdf : !hasPdf;
                 });
             }
@@ -423,22 +423,19 @@
                                 if(job.alasan_overtime) kendalaHtml += `<div class="text-[9px] bg-red-50 text-red-600 border border-red-200 rounded-sm px-1 py-0.5 mb-0.5 whitespace-normal leading-tight w-full"><i class="fa-solid fa-circle-exclamation mr-0.5"></i>${escapeHtml(job.alasan_overtime)}</div>`;
                                 if(!job.final_inspeksi && !job.alasan_telat && !job.alasan_overtime) kendalaHtml = '<span class="text-slate-400">-</span>';
 
-                                const pdfViewUrl = getDrivePdfViewUrl(job.berkas_pdf_url);
-                                const pdfDownloadUrl = getDriveDownloadUrl(job.berkas_pdf_url);
+                                const berkasInfo = getJobBerkasByMode(job, viewMode);
+                                const pdfViewUrl = getDrivePdfViewUrl(berkasInfo.url);
                                 const hasBerkasPdf = !!pdfViewUrl;
                                 const berkasCellHtml = isRekapan ? `
                                     <td class="px-1.5 md:px-2 py-1.5 text-center align-top">
                                         <div class="flex items-center justify-center gap-1">
-                                            <button type="button" onclick="openUploadBerkasModal('${escapeHtml(job.no_wo)}', '${viewMode}')" class="${hasBerkasPdf ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300' : 'bg-red-50 hover:bg-red-100 text-red-600 border-red-300'} border text-[9px] md:text-[10px] px-2 py-1 rounded-sm shadow-xs inline-flex items-center gap-1 font-bold cursor-pointer whitespace-nowrap transition-colors" title="${hasBerkasPdf ? 'Berkas PDF sudah ter-upload (Klik untuk lihat link / ganti)' : 'Belum upload berkas PDF (Klik untuk upload)'}">
+                                            <button type="button" onclick="openUploadBerkasModal('${escapeHtml(job.no_wo)}', '${viewMode}')" class="${hasBerkasPdf ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300' : 'bg-red-50 hover:bg-red-100 text-red-600 border-red-300'} border text-[9px] md:text-[10px] px-2 py-1 rounded-sm shadow-xs inline-flex items-center gap-1 font-bold cursor-pointer whitespace-nowrap transition-colors" title="${hasBerkasPdf ? 'Berkas PDF sudah ter-upload (Klik untuk lihat / ganti)' : 'Belum upload berkas PDF (Klik untuk upload)'}">
                                                 <i class="fa-solid ${hasBerkasPdf ? 'fa-file-circle-check text-emerald-600' : 'fa-file-pdf text-red-500'}"></i>
                                                 <span>${hasBerkasPdf ? 'Sudah' : 'Belum'}</span>
                                             </button>
                                             ${hasBerkasPdf ? `
-                                            <a href="${escapeHtml(pdfViewUrl)}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] px-1.5 py-1 rounded-sm shadow-xs inline-flex items-center justify-center transition-colors" title="Buka Link Khusus PDF">
+                                            <a href="${escapeHtml(pdfViewUrl)}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] px-1.5 py-1 rounded-sm shadow-xs inline-flex items-center justify-center transition-colors" title="Buka PDF di Google Drive">
                                                 <i class="fa-solid fa-up-right-from-square"></i>
-                                            </a>
-                                            <a href="${escapeHtml(pdfDownloadUrl)}" target="_blank" rel="noopener noreferrer" download class="bg-cyan-600 hover:bg-cyan-700 text-white text-[9px] px-1.5 py-1 rounded-sm shadow-xs inline-flex items-center justify-center transition-colors" title="Download Langsung PDF">
-                                                <i class="fa-solid fa-download"></i>
                                             </a>` : ''}
                                         </div>
                                     </td>` : '';
@@ -618,6 +615,22 @@
         return `${parts.join('_')}.pdf`;
     }
 
+    function getJobBerkasByMode(job, mode) {
+        if (!job) return { url: '', name: '', uploadedAt: '' };
+        if (mode === 'rekapan_bigcrane') {
+            return {
+                url: job.berkas_bc_pdf_url || '',
+                name: job.berkas_bc_pdf_name || '',
+                uploadedAt: job.berkas_bc_pdf_uploaded_at || ''
+            };
+        }
+        return {
+            url: job.berkas_pdf_url || '',
+            name: job.berkas_pdf_name || '',
+            uploadedAt: job.berkas_pdf_uploaded_at || ''
+        };
+    }
+
     function openUploadBerkasModal(wo, mode) {
         const job = getOrders().find(j => j.no_wo === wo);
         if (!job) return;
@@ -641,129 +654,28 @@
         const fileInput = document.getElementById('berkasPdfFileInput');
         if (fileInput) fileInput.value = '';
 
+        const berkasInfo = getJobBerkasByMode(job, resolvedMode);
         const statusBox = document.getElementById('berkasCurrentStatusBox');
-        const pdfViewUrl = getDrivePdfViewUrl(job.berkas_pdf_url);
-        const pdfDownloadUrl = getDriveDownloadUrl(job.berkas_pdf_url);
+        const pdfViewUrl = getDrivePdfViewUrl(berkasInfo.url);
         const hasPdf = !!pdfViewUrl;
         if (hasPdf) {
-            statusBox.className = 'rounded-lg p-2.5 text-[10px] border bg-emerald-50 border-emerald-200 text-emerald-800 space-y-2';
+            const displayPdfName = berkasInfo.name || autoName;
+            statusBox.className = 'rounded-lg p-2.5 text-[10px] border bg-emerald-50 border-emerald-200 text-emerald-800 space-y-1.5';
             statusBox.innerHTML = `
-                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex items-center justify-between gap-2">
                     <span class="font-bold flex items-center gap-1"><i class="fa-solid fa-circle-check text-emerald-600"></i> Berkas PDF Sudah Ter-upload</span>
-                    <div class="flex items-center gap-1">
-                        <a href="${escapeHtml(pdfViewUrl)}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded text-[9px] inline-flex items-center gap-1 shadow-xs">
-                            <i class="fa-solid fa-up-right-from-square"></i> Buka PDF
-                        </a>
-                        <a href="${escapeHtml(pdfDownloadUrl)}" target="_blank" rel="noopener noreferrer" download class="bg-cyan-600 hover:bg-cyan-700 text-white font-bold px-2 py-1 rounded text-[9px] inline-flex items-center gap-1 shadow-xs">
-                            <i class="fa-solid fa-download"></i> Download
-                        </a>
-                        <button type="button" onclick="copyText('${escapeHtml(pdfViewUrl)}', 'Link PDF')" class="bg-white hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold px-2 py-1 rounded text-[9px] inline-flex items-center gap-1 shadow-xs cursor-pointer">
-                            <i class="fa-regular fa-copy"></i> Salin
-                        </button>
-                    </div>
+                    <a href="${escapeHtml(pdfViewUrl)}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded text-[10px] inline-flex items-center gap-1 shadow-xs shrink-0">
+                        <i class="fa-solid fa-up-right-from-square"></i> Buka PDF
+                    </a>
                 </div>
-                ${job.berkas_pdf_name ? `<div class="font-mono text-[9px] text-emerald-800 font-semibold break-all">${escapeHtml(job.berkas_pdf_name)}</div>` : ''}
-                <div class="bg-white/90 border border-emerald-200 rounded p-1.5 space-y-1">
-                    <div class="text-[8px] font-bold text-emerald-700 uppercase tracking-wider">Link Khusus PDF:</div>
-                    <a href="${escapeHtml(pdfViewUrl)}" target="_blank" rel="noopener noreferrer" class="block font-mono text-[9px] text-cyan-700 hover:underline break-all">${escapeHtml(pdfViewUrl)}</a>
-                    <div class="text-[8px] font-bold text-cyan-700 uppercase tracking-wider pt-0.5">Link Download Langsung:</div>
-                    <a href="${escapeHtml(pdfDownloadUrl)}" target="_blank" rel="noopener noreferrer" download class="block font-mono text-[9px] text-blue-700 hover:underline break-all">${escapeHtml(pdfDownloadUrl)}</a>
-                </div>
+                <a href="${escapeHtml(pdfViewUrl)}" target="_blank" rel="noopener noreferrer" class="block font-mono text-[9px] text-emerald-700 hover:underline font-semibold break-all">${escapeHtml(displayPdfName)}</a>
             `;
         } else {
             statusBox.className = 'rounded-lg p-2.5 text-[10px] border bg-red-50 border-red-200 text-red-700 flex items-center gap-1.5 font-bold';
             statusBox.innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-500"></i> Belum ada berkas PDF yang di-upload untuk order ini.`;
         }
 
-        loadBerkasModalPhotoLink(job.no_wo);
         modal.classList.remove('hidden');
-    }
-
-    function renderBerkasPhotoLinkBoxHtml(photoBox, rawUrl) {
-        if (!photoBox) return;
-        const safePhotoUrl = safeExternalUrl(rawUrl);
-        if (!safePhotoUrl) {
-            photoBox.className = 'rounded-lg p-2.5 text-[10px] border border-slate-200 bg-slate-50 text-slate-500 flex items-center gap-1.5';
-            photoBox.innerHTML = `<i class="fa-regular fa-image text-slate-400"></i> <span>Order ini belum memiliki lampiran URL foto di Drive.</span>`;
-            return;
-        }
-        const photoDownloadUrl = getDriveDownloadUrl(safePhotoUrl);
-        photoBox.className = 'rounded-lg p-2.5 text-[10px] border border-blue-200 bg-blue-50/60 text-blue-900 space-y-1.5';
-        photoBox.innerHTML = `
-            <div class="flex flex-wrap items-center justify-between gap-1.5">
-                <span class="font-bold text-blue-800 flex items-center gap-1"><i class="fa-solid fa-camera text-blue-600"></i> URL Foto Dokumentasi</span>
-                <div class="flex items-center gap-1">
-                    <a href="${escapeHtml(safePhotoUrl)}" target="_blank" rel="noopener noreferrer" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-2 py-1 rounded text-[9px] inline-flex items-center gap-1 shadow-xs">
-                        <i class="fa-solid fa-up-right-from-square"></i> Buka Foto
-                    </a>
-                    <a href="${escapeHtml(photoDownloadUrl)}" target="_blank" rel="noopener noreferrer" download class="bg-cyan-600 hover:bg-cyan-700 text-white font-bold px-2 py-1 rounded text-[9px] inline-flex items-center gap-1 shadow-xs">
-                        <i class="fa-solid fa-download"></i> Download
-                    </a>
-                    <button type="button" onclick="copyText('${escapeHtml(safePhotoUrl)}', 'URL Foto')" class="bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 font-bold px-2 py-1 rounded text-[9px] inline-flex items-center gap-1 shadow-xs cursor-pointer">
-                        <i class="fa-regular fa-copy"></i> Salin
-                    </button>
-                </div>
-            </div>
-            <div class="bg-white/90 border border-blue-200 rounded p-1.5">
-                <a href="${escapeHtml(safePhotoUrl)}" target="_blank" rel="noopener noreferrer" class="block font-mono text-[9px] text-blue-700 hover:underline break-all">${escapeHtml(safePhotoUrl)}</a>
-            </div>
-        `;
-    }
-
-    async function loadBerkasModalPhotoLink(no_wo) {
-        const photoBox = document.getElementById('berkasPhotoLinkBox');
-        if (!photoBox) return;
-        const targetWo = String(no_wo || '').trim();
-        const baseLookupWo = targetWo.replace(/-L\d+$/i, '');
-        window._activeBerkasPhotoTargetWo = targetWo;
-
-        if (typeof getPhotoCache === 'function') {
-            const cache = getPhotoCache();
-            const cachedUrl = cache[targetWo] || (targetWo.includes('-L') ? cache[baseLookupWo] : '');
-            if (cachedUrl) {
-                renderBerkasPhotoLinkBoxHtml(photoBox, cachedUrl);
-                return;
-            }
-        }
-
-        if (!GOOGLE_SCRIPT_URL || !GOOGLE_SCRIPT_URL.startsWith('http')) {
-            renderBerkasPhotoLinkBoxHtml(photoBox, '');
-            return;
-        }
-
-        photoBox.className = 'rounded-lg p-2.5 text-[10px] border border-slate-200 bg-slate-50 text-slate-500 flex items-center gap-1.5';
-        photoBox.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin text-cyan-600"></i> <span>Memeriksa URL foto di Google Drive...</span>`;
-
-        try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 6000);
-            const res = await fetch(`${GOOGLE_SCRIPT_URL}?no_wo=${encodeURIComponent(targetWo)}`, { signal: controller.signal });
-            clearTimeout(timeoutId);
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            let data = await res.json();
-
-            if ((!data || !data.found) && baseLookupWo !== targetWo) {
-                try {
-                    const resBase = await fetch(`${GOOGLE_SCRIPT_URL}?no_wo=${encodeURIComponent(baseLookupWo)}`);
-                    if (resBase.ok) {
-                        const dataBase = await resBase.json();
-                        if (dataBase && dataBase.found) data = dataBase;
-                    }
-                } catch (e) {}
-            }
-
-            if (window._activeBerkasPhotoTargetWo !== targetWo) return;
-            if (data && data.found && data.url) {
-                if (typeof setPhotoCache === 'function') setPhotoCache(targetWo, data.url);
-                renderBerkasPhotoLinkBoxHtml(photoBox, data.url);
-            } else {
-                renderBerkasPhotoLinkBoxHtml(photoBox, '');
-            }
-        } catch (err) {
-            if (window._activeBerkasPhotoTargetWo !== targetWo) return;
-            photoBox.className = 'rounded-lg p-2.5 text-[10px] border border-amber-200 bg-amber-50 text-amber-700 flex items-center justify-between gap-2';
-            photoBox.innerHTML = `<span><i class="fa-solid fa-triangle-exclamation mr-1"></i> Gagal memeriksa URL foto.</span><button type="button" onclick="loadBerkasModalPhotoLink('${escapeHtml(targetWo)}')" class="text-cyan-700 font-bold underline cursor-pointer shrink-0">Coba Lagi</button>`;
-        }
     }
 
     async function submitUploadBerkasPdf(e) {
@@ -837,14 +749,24 @@
                 ? `https://drive.google.com/file/d/${resJson.fileId}/view`
                 : getDrivePdfViewUrl(resJson.url);
 
+            const isOldGasVersion = (resJson.type !== 'pdf') || /^FOTO_/i.test(String(resJson.fileName || ''));
+            const savedPdfName = (!isOldGasVersion && resJson.fileName) ? resJson.fileName : targetFileName;
+
             if (btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan link ke Supabase...';
 
             const uploadedAt = new Date().toISOString();
-            const updatePayload = {
-                berkas_pdf_url: normalizedPdfUrl,
-                berkas_pdf_name: resJson.fileName || targetFileName,
-                berkas_pdf_uploaded_at: uploadedAt
-            };
+            const isBigCraneBerkas = (mode === 'rekapan_bigcrane');
+            const updatePayload = isBigCraneBerkas
+                ? {
+                    berkas_bc_pdf_url: normalizedPdfUrl,
+                    berkas_bc_pdf_name: savedPdfName,
+                    berkas_bc_pdf_uploaded_at: uploadedAt
+                }
+                : {
+                    berkas_pdf_url: normalizedPdfUrl,
+                    berkas_pdf_name: savedPdfName,
+                    berkas_pdf_uploaded_at: uploadedAt
+                };
 
             if (SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
                 if (supabaseClient) {
@@ -854,6 +776,9 @@
                         .eq('no_wo', wo);
                     if (error) {
                         const msg = String(error.message || '').toLowerCase();
+                        if (msg.includes('berkas_bc_pdf') || (isBigCraneBerkas && msg.includes('column'))) {
+                            throw new Error('Kolom berkas_bc_pdf_url belum ada di Supabase. Jalankan ulang file SQL setup_berkas_rekapan.sql di Supabase SQL Editor!');
+                        }
                         if (msg.includes('berkas_pdf') || msg.includes('column')) {
                             throw new Error('Kolom berkas_pdf_url belum ada di Supabase. Jalankan file SQL setup_berkas_rekapan.sql di Supabase SQL Editor!');
                         }
@@ -872,6 +797,9 @@
                     });
                     if (!sbRes.ok) {
                         const errText = await sbRes.text().catch(() => '');
+                        if (errText.toLowerCase().includes('berkas_bc_pdf')) {
+                            throw new Error('Kolom berkas_bc_pdf_url belum ada di Supabase. Jalankan ulang file SQL setup_berkas_rekapan.sql di Supabase SQL Editor!');
+                        }
                         if (errText.toLowerCase().includes('berkas_pdf')) {
                             throw new Error('Kolom berkas_pdf_url belum ada di Supabase. Jalankan file SQL setup_berkas_rekapan.sql di Supabase SQL Editor!');
                         }
@@ -880,15 +808,25 @@
                 }
             }
 
-            jobs[idx].berkas_pdf_url = updatePayload.berkas_pdf_url;
-            jobs[idx].berkas_pdf_name = updatePayload.berkas_pdf_name;
-            jobs[idx].berkas_pdf_uploaded_at = updatePayload.berkas_pdf_uploaded_at;
+            if (isBigCraneBerkas) {
+                jobs[idx].berkas_bc_pdf_url = updatePayload.berkas_bc_pdf_url;
+                jobs[idx].berkas_bc_pdf_name = updatePayload.berkas_bc_pdf_name;
+                jobs[idx].berkas_bc_pdf_uploaded_at = updatePayload.berkas_bc_pdf_uploaded_at;
+            } else {
+                jobs[idx].berkas_pdf_url = updatePayload.berkas_pdf_url;
+                jobs[idx].berkas_pdf_name = updatePayload.berkas_pdf_name;
+                jobs[idx].berkas_pdf_uploaded_at = updatePayload.berkas_pdf_uploaded_at;
+            }
             window.globalOrdersCache = jobs;
             saveOrders(jobs);
 
             const modal = document.getElementById('uploadBerkasModal');
             if (modal) modal.classList.add('hidden');
-            showToast('Berkas PDF berhasil di-upload ke Drive & link tersimpan!', 'success');
+            if (isOldGasVersion) {
+                showToast('Link tersimpan, namun GAS belum diperbarui ke New Version (nama file di Drive masih format lama).', 'error');
+            } else {
+                showToast('Berkas PDF berhasil di-upload ke Drive & link tersimpan!', 'success');
+            }
             renderApp(true);
         } catch (err) {
             console.error('Upload berkas PDF gagal:', err);

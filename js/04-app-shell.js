@@ -240,8 +240,6 @@
 
                         <div id="berkasCurrentStatusBox" class="rounded-lg p-2.5 text-[10px] border"></div>
 
-                        <div id="berkasPhotoLinkBox" class="rounded-lg p-2.5 text-[10px] border border-slate-200 bg-slate-50 space-y-1.5"></div>
-
                         <div class="bg-cyan-50/70 border border-cyan-200 rounded-lg p-2.5">
                             <div class="text-[9px] font-bold text-cyan-700 uppercase tracking-wider mb-1">
                                 <i class="fa-solid fa-tag mr-1"></i> Format Nama File Otomatis di Drive
