@@ -221,8 +221,93 @@
         { nrp: 'ADMIN', nama_lengkap: 'FADILLAH M', jabatan: 'ADMIN', perusahaan: 'PPA', departemen: 'PLANT', section: 'SE', no_wa: '08', role: 'ADMIN', status_akun: 'ACTIVE' },
         { nrp: 'GL', nama_lengkap: 'FADILLAH M', jabatan: 'GL', perusahaan: 'PPA', departemen: 'PLANT', section: 'SE', no_wa: '08', role: 'GL', status_akun: 'ACTIVE' },
         { nrp: 'USER', nama_lengkap: 'FADILLAH M', jabatan: 'ADMIN', perusahaan: 'PPA', departemen: 'PLANT', section: 'SE', no_wa: '08', role: 'USER', status_akun: 'ACTIVE' },
-        { nrp: 'MP', nama_lengkap: 'FADILLAH M', jabatan: 'Operator', perusahaan: 'PPA', departemen: 'PLANT', section: 'SE', no_wa: '08', role: 'MANPOWER', status_akun: 'ACTIVE' }
+        { nrp: 'MP', nama_lengkap: 'FADILLAH M', jabatan: 'Operator', perusahaan: 'PPA', departemen: 'PLANT', section: 'SE', no_wa: '08', role: 'MANPOWER', status_akun: 'ACTIVE' },
+        { nrp: 'PE', nama_lengkap: 'PLANT ENGINEER', jabatan: 'PE', perusahaan: 'PPA', departemen: 'PLANT', section: 'PE', no_wa: '08', role: 'PE', status_akun: 'ACTIVE' }
     ];
+
+    const defaultP2hTools = [
+        { name: 'Webbing Sling (Belt) 1 ton', qty_std: '2' },
+        { name: 'Webbing Sling (Belt) 2 ton, 3 m', qty_std: '2' },
+        { name: 'Webbing Sling (Belt) 3 ton, 6 m', qty_std: '2' },
+        { name: 'Trackbelt 3 ton', qty_std: '2' },
+        { name: 'Rantai Boomer + Ratchet', qty_std: '' },
+        { name: 'Rantai Mata 4 (4 ton, 4 m)', qty_std: '1' },
+        { name: 'Rantai Mata 4 (2 ton, 2 m)', qty_std: '1' },
+        { name: 'Shackle 3 ton', qty_std: '' },
+        { name: 'Shackle 4 ton', qty_std: '' },
+        { name: 'Shackle 6 ton', qty_std: '' },
+        { name: 'Drum Lifting', qty_std: '1' },
+        { name: 'Tool Gorong-gorong', qty_std: '2' },
+        { name: 'Tali Tagline', qty_std: '1' },
+        { name: 'Safety Latch (Kunci Pengaman Rantai)', qty_std: '' }
+    ];
+
+    const P2H_TOOL_CATEGORIES = [
+        { id: 'crane_truck', label: 'Crane Truck' },
+        { id: 'gr501', label: 'GR501' },
+        { id: 'mc7001', label: 'MC7001' },
+        { id: 'lowboy', label: 'Lowboy' }
+    ];
+
+    function getDefaultP2hToolsByCategory() {
+        const res = { _enabled: true };
+        P2H_TOOL_CATEGORIES.forEach(cat => {
+            res[cat.id] = defaultP2hTools.map(t => ({ ...t }));
+        });
+        return res;
+    }
+
+    function normalizeP2hToolsMap(raw) {
+        if (Array.isArray(raw)) {
+            const base = getDefaultP2hToolsByCategory();
+            if (raw.length > 0) {
+                base.crane_truck = raw.map(t => ({
+                    name: String(t && t.name ? t.name : '').trim(),
+                    qty_std: String(t && t.qty_std !== undefined && t.qty_std !== null ? t.qty_std : '').trim()
+                })).filter(t => t.name);
+            }
+            return base;
+        }
+        if (raw && typeof raw === 'object') {
+            const res = { _enabled: raw._enabled !== false };
+            P2H_TOOL_CATEGORIES.forEach(cat => {
+                if (Array.isArray(raw[cat.id])) {
+                    res[cat.id] = raw[cat.id].map(t => ({
+                        name: String(t && t.name ? t.name : '').trim(),
+                        qty_std: String(t && t.qty_std !== undefined && t.qty_std !== null ? t.qty_std : '').trim()
+                    })).filter(t => t.name);
+                } else {
+                    res[cat.id] = defaultP2hTools.map(t => ({ ...t }));
+                }
+            });
+            return res;
+        }
+        return getDefaultP2hToolsByCategory();
+    }
+
+    function resolveP2hUnitCategory(unitCode, masterData) {
+        const u = String(unitCode || '').toUpperCase().trim();
+        if (!u) return 'crane_truck';
+        if (u.includes('GR501') || u.includes('TADANO')) return 'gr501';
+        if (u.includes('MC7001') || u.includes('LIEBHERR')) return 'mc7001';
+        if (u.includes('LB') || u.includes('LOWBOY')) return 'lowboy';
+        const m = masterData || (typeof getMasterData === 'function' ? getMasterData() : null);
+        if (m && Array.isArray(m.unit_lowboy) && m.unit_lowboy.some(item => String(item || '').toUpperCase().trim() === u)) {
+            return 'lowboy';
+        }
+        return 'crane_truck';
+    }
+
+    function getP2hCategoryLabel(catId) {
+        const found = P2H_TOOL_CATEGORIES.find(c => c.id === catId);
+        return found ? found.label : 'Crane Truck';
+    }
+
+    function isP2hToolsEnabled(masterData) {
+        const m = masterData || (typeof getMasterData === 'function' ? getMasterData() : null);
+        if (!m || !m.p2h_tools || typeof m.p2h_tools !== 'object' || Array.isArray(m.p2h_tools)) return true;
+        return m.p2h_tools._enabled !== false;
+    }
 
     const defaultMasterData = {
         perusahaan: [
@@ -261,6 +346,7 @@
         unit_lowboy: [
             'LB5801 (LOWBOY)'
         ],
+        p2h_tools: getDefaultP2hToolsByCategory(),
         gl: [],
         operator: [],
         rigger: []
@@ -339,10 +425,13 @@
             const raw = localStorage.getItem('lifting_master_data');
             if (raw) {
                 const parsed = JSON.parse(raw);
-                if (parsed && typeof parsed === 'object') return parsed;
+                if (parsed && typeof parsed === 'object') {
+                    parsed.p2h_tools = normalizeP2hToolsMap(parsed.p2h_tools);
+                    return parsed;
+                }
             }
         } catch(e) {}
-        return defaultMasterData;
+        return { ...defaultMasterData, p2h_tools: getDefaultP2hToolsByCategory() };
     }
 
     function saveMasterData(data) {

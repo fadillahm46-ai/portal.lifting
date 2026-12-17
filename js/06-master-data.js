@@ -1,3 +1,135 @@
+    let currentP2hToolCategory = 'crane_truck';
+    let accountSearchQuery = '';
+    let accountSortKey = '';
+    let accountSortDir = 'asc';
+
+    function getAccountSortValue(u, key) {
+        switch (key) {
+            case 'nrp': return String(u.nrp || '');
+            case 'nama_lengkap': return String(u.nama_lengkap || '');
+            case 'jabatan': return String(u.jabatan || '');
+            case 'perusahaan_dept': return `${u.perusahaan || ''} ${u.departemen || ''}`.trim();
+            case 'role': return String(u.role || '');
+            case 'status_akun': return String(u.status_akun || '');
+            default: return '';
+        }
+    }
+
+    function getFilteredSortedUsers() {
+        const allUsers = getUsers() || [];
+        const q = String(accountSearchQuery || '').trim().toLowerCase();
+        let list = q ? allUsers.filter(u => {
+            const hay = [
+                u.nrp,
+                u.nama_lengkap,
+                u.jabatan,
+                u.perusahaan,
+                u.departemen,
+                u.role,
+                u.status_akun
+            ].map(v => String(v || '').toLowerCase()).join(' ');
+            return hay.includes(q);
+        }) : allUsers.slice();
+
+        if (accountSortKey) {
+            const dir = accountSortDir === 'desc' ? -1 : 1;
+            list = list.slice().sort((a, b) => {
+                const va = getAccountSortValue(a, accountSortKey);
+                const vb = getAccountSortValue(b, accountSortKey);
+                return va.localeCompare(vb, 'id', { numeric: true, sensitivity: 'base' }) * dir;
+            });
+        }
+        return { total: allUsers.length, list };
+    }
+
+    function buildAccountTheadHtml() {
+        const cols = [
+            { key: 'nrp', label: 'NRP', align: 'left' },
+            { key: 'nama_lengkap', label: 'Nama', align: 'left' },
+            { key: 'jabatan', label: 'Jabatan', align: 'left' },
+            { key: 'perusahaan_dept', label: 'Perusahaan / Dept', align: 'left' },
+            { key: 'role', label: 'Role', align: 'left' },
+            { key: 'status_akun', label: 'Status', align: 'center' }
+        ];
+        return `
+                            <tr>
+                                ${cols.map(c => {
+                                    const isActive = accountSortKey === c.key;
+                                    const iconClass = isActive
+                                        ? (accountSortDir === 'asc' ? 'fa-sort-up text-cyan-600' : 'fa-sort-down text-cyan-600')
+                                        : 'fa-sort text-slate-300';
+                                    const justifyClass = c.align === 'center' ? 'justify-center' : 'justify-start';
+                                    return `
+                                <th onclick="toggleAccountSort('${c.key}')" class="px-2 py-2 cursor-pointer select-none hover:bg-slate-200/70 transition-colors ${c.align === 'center' ? 'text-center' : ''}" title="Urutkan berdasarkan ${c.label}">
+                                    <div class="inline-flex items-center ${justifyClass} gap-1 ${isActive ? 'text-cyan-700' : ''}">
+                                        <span>${c.label}</span>
+                                        <i class="fa-solid ${iconClass} text-[10px]"></i>
+                                    </div>
+                                </th>`;
+                                }).join('')}
+                                <th class="px-2 py-2 text-center">Aksi</th>
+                            </tr>`;
+    }
+
+    function buildAccountRowsHtml(list) {
+        if (!list || list.length === 0) {
+            return `<tr><td colspan="7" class="px-3 py-6 text-center text-[11px] text-slate-400 italic">Tidak ada akun yang cocok dengan pencarian.</td></tr>`;
+        }
+        return list.map(u => `
+                            <tr class="hover:bg-slate-50 transition-colors">
+                                <td class="px-2 py-2 font-mono font-bold text-cyan-600">${escapeHtml(u.nrp)}</td>
+                                <td class="px-2 py-2 font-semibold text-slate-800">${escapeHtml(u.nama_lengkap)}</td>
+                                <td class="px-2 py-2 text-slate-600 font-semibold">${escapeHtml(u.jabatan || '-')}</td>
+                                <td class="px-2 py-2 text-slate-500">${escapeHtml(u.perusahaan)} &bull; ${escapeHtml(u.departemen)}</td>
+                                <td class="px-2 py-2"><span class="bg-slate-100 text-slate-700 border border-slate-200 px-1.5 py-0.5 rounded font-semibold text-[9px]">${escapeHtml(u.role)}</span></td>
+                                <td class="px-2 py-2 text-center"><span class="${u.status_akun === 'ACTIVE' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-red-50 text-red-600 border-red-200'} border px-1.5 py-0.5 rounded text-[9px] font-bold">${escapeHtml(u.status_akun)}</span></td>
+                                <td class="px-2 py-2 text-center">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button onclick="openResetPasswordModal('${escapeHtml(u.nrp)}')" class="bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 px-1.5 py-0.5 rounded text-[9px] font-semibold" title="Reset Sandi"><i class="fa-solid fa-key"></i></button>
+                                        <button onclick="toggleUserStatus('${escapeHtml(u.nrp)}')" class="bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded text-[9px] font-semibold" title="Ubah Status Aktif"><i class="fa-solid fa-power-off"></i></button>
+                                        <button onclick="deleteUserAccount('${escapeHtml(u.nrp)}')" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-1.5 py-0.5 rounded text-[9px] font-semibold" title="Hapus User"><i class="fa-solid fa-trash"></i></button>
+                                    </div>
+                                </td>
+                            </tr>`).join('');
+    }
+
+    function updateAccountTableOnly() {
+        const { total, list } = getFilteredSortedUsers();
+        const theadEl = document.getElementById('accountTableHead');
+        const tbodyEl = document.getElementById('accountTableBody');
+        const badgeEl = document.getElementById('accountCountBadge');
+        const clearBtn = document.getElementById('btnClearAccountSearch');
+        if (theadEl) theadEl.innerHTML = buildAccountTheadHtml();
+        if (tbodyEl) tbodyEl.innerHTML = buildAccountRowsHtml(list);
+        if (badgeEl) badgeEl.innerText = `Menampilkan ${list.length} dari ${total} akun`;
+        if (clearBtn) clearBtn.classList.toggle('hidden', String(accountSearchQuery || '').trim().length === 0);
+    }
+
+    function handleAccountSearch(val) {
+        accountSearchQuery = String(val || '');
+        updateAccountTableOnly();
+    }
+
+    function clearAccountSearch() {
+        accountSearchQuery = '';
+        const inputEl = document.getElementById('accountSearchInput');
+        if (inputEl) {
+            inputEl.value = '';
+            inputEl.focus();
+        }
+        updateAccountTableOnly();
+    }
+
+    function toggleAccountSort(key) {
+        if (accountSortKey === key) {
+            accountSortDir = accountSortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+            accountSortKey = key;
+            accountSortDir = 'asc';
+        }
+        updateAccountTableOnly();
+    }
+
     function getMasterDataView() {
         const m = getMasterData();
         const users = getUsers();
@@ -13,6 +145,7 @@
             { id: 'unit_ct', label: 'Unit CT' },
             { id: 'unit_big_crane', label: 'Unit BC' },
             { id: 'unit_lowboy', label: 'Unit Lowboy' },
+            { id: 'p2h_tools', label: 'P2H Tools' },
             { id: 'users', label: 'Manajemen Akun' },
             { id: 'branding', label: 'Branding & Tampilan' }
         ];
@@ -47,6 +180,7 @@
                 <button type="submit" class="bg-[#0891b2] hover:bg-cyan-700 text-white font-bold px-4 py-2 rounded text-xs transition-colors shadow-sm mt-2"><i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Pengaturan Branding</button>
             </form>`;
         } else if (currentMasterTab === 'users') {
+            const { total: totalUsersCount, list: filteredUsers } = getFilteredSortedUsers();
             contentHtml = `
             <div class="space-y-3">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 bg-cyan-50/70 border border-cyan-200 p-2.5 rounded-lg">
@@ -57,36 +191,23 @@
                         <i class="fa-solid fa-user-plus"></i> Tambah Akun (MP / User)
                     </button>
                 </div>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="relative w-full sm:w-72 md:w-80">
+                        <i class="fa-solid fa-magnifying-glass text-slate-400 text-[11px] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input type="text" id="accountSearchInput" value="${escapeHtml(accountSearchQuery)}" oninput="handleAccountSearch(this.value)" placeholder="Cari NRP, nama, jabatan, dept, role, status..." class="w-full border border-slate-300 rounded-md pl-7 pr-7 py-1.5 text-xs focus:outline-none focus:border-cyan-500 bg-white">
+                        <button type="button" id="btnClearAccountSearch" onclick="clearAccountSearch()" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 ${String(accountSearchQuery || '').trim().length === 0 ? 'hidden' : ''}" title="Bersihkan pencarian">
+                            <i class="fa-solid fa-xmark text-xs"></i>
+                        </button>
+                    </div>
+                    <div id="accountCountBadge" class="text-[10px] font-semibold text-slate-500">Menampilkan ${filteredUsers.length} dari ${totalUsersCount} akun</div>
+                </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
-                        <thead class="bg-slate-100 text-slate-600 text-[10px] border-b border-slate-200 uppercase">
-                            <tr>
-                                <th class="px-2 py-2">NRP</th>
-                                <th class="px-2 py-2">Nama</th>
-                                <th class="px-2 py-2">Jabatan</th>
-                                <th class="px-2 py-2">Perusahaan / Dept</th>
-                                <th class="px-2 py-2">Role</th>
-                                <th class="px-2 py-2 text-center">Status</th>
-                                <th class="px-2 py-2 text-center">Aksi</th>
-                            </tr>
+                        <thead id="accountTableHead" class="bg-slate-100 text-slate-600 text-[10px] border-b border-slate-200 uppercase">
+                            ${buildAccountTheadHtml()}
                         </thead>
-                        <tbody class="divide-y divide-slate-100 text-[10px]">
-                            ${users.map(u => `
-                            <tr class="hover:bg-slate-50 transition-colors">
-                                <td class="px-2 py-2 font-mono font-bold text-cyan-600">${escapeHtml(u.nrp)}</td>
-                                <td class="px-2 py-2 font-semibold text-slate-800">${escapeHtml(u.nama_lengkap)}</td>
-                                <td class="px-2 py-2 text-slate-600 font-semibold">${escapeHtml(u.jabatan || '-')}</td>
-                                <td class="px-2 py-2 text-slate-500">${escapeHtml(u.perusahaan)} &bull; ${escapeHtml(u.departemen)}</td>
-                                <td class="px-2 py-2"><span class="bg-slate-100 text-slate-700 border border-slate-200 px-1.5 py-0.5 rounded font-semibold text-[9px]">${escapeHtml(u.role)}</span></td>
-                                <td class="px-2 py-2 text-center"><span class="${u.status_akun === 'ACTIVE' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-red-50 text-red-600 border-red-200'} border px-1.5 py-0.5 rounded text-[9px] font-bold">${escapeHtml(u.status_akun)}</span></td>
-                                <td class="px-2 py-2 text-center">
-                                    <div class="flex items-center justify-center gap-1">
-                                        <button onclick="openResetPasswordModal('${escapeHtml(u.nrp)}')" class="bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 px-1.5 py-0.5 rounded text-[9px] font-semibold" title="Reset Sandi"><i class="fa-solid fa-key"></i></button>
-                                        <button onclick="toggleUserStatus('${escapeHtml(u.nrp)}')" class="bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded text-[9px] font-semibold" title="Ubah Status Aktif"><i class="fa-solid fa-power-off"></i></button>
-                                        <button onclick="deleteUserAccount('${escapeHtml(u.nrp)}')" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-1.5 py-0.5 rounded text-[9px] font-semibold" title="Hapus User"><i class="fa-solid fa-trash"></i></button>
-                                    </div>
-                                </td>
-                            </tr>`).join('')}
+                        <tbody id="accountTableBody" class="divide-y divide-slate-100 text-[10px]">
+                            ${buildAccountRowsHtml(filteredUsers)}
                         </tbody>
                     </table>
                 </div>
@@ -132,6 +253,106 @@
                     }).join('')}
                 </div>
             </div>`;
+        } else if (currentMasterTab === 'p2h_tools') {
+            const toolsMap = normalizeP2hToolsMap(m.p2h_tools);
+            const catList = typeof P2H_TOOL_CATEGORIES !== 'undefined'
+                ? P2H_TOOL_CATEGORIES
+                : [
+                    { id: 'crane_truck', label: 'Crane Truck' },
+                    { id: 'gr501', label: 'GR501' },
+                    { id: 'mc7001', label: 'MC7001' },
+                    { id: 'lowboy', label: 'Lowboy' }
+                ];
+            if (!catList.some(c => c.id === currentP2hToolCategory)) {
+                currentP2hToolCategory = 'crane_truck';
+            }
+            const activeCatLabel = typeof getP2hCategoryLabel === 'function' ? getP2hCategoryLabel(currentP2hToolCategory) : currentP2hToolCategory;
+            const tools = Array.isArray(toolsMap[currentP2hToolCategory]) ? toolsMap[currentP2hToolCategory] : [];
+            const p2hOn = typeof isP2hToolsEnabled === 'function' ? isP2hToolsEnabled(m) : true;
+            contentHtml = `
+            <div class="space-y-3">
+                <div class="border ${p2hOn ? 'border-emerald-200 bg-emerald-50/60' : 'border-rose-200 bg-rose-50/60'} rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
+                    <div class="flex items-start sm:items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-lg ${p2hOn ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-rose-100 text-rose-700 border-rose-200'} border flex items-center justify-center text-sm shrink-0">
+                            <i class="fa-solid fa-power-off"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-xs font-extrabold text-slate-800">Status Fitur P2H Tools</span>
+                                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${p2hOn ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${p2hOn ? 'AKTIF (ON)' : 'NONAKTIF (OFF)'}</span>
+                            </div>
+                            <div class="text-[10px] text-slate-600 mt-0.5">Saat OFF, menu P2H Tools disembunyikan dari Manpower, GL, dan PE.</div>
+                        </div>
+                    </div>
+                    <button type="button" id="btnToggleP2hMaster" onclick="toggleP2hFeatureEnabled()" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border font-bold text-[10px] cursor-pointer transition-colors shrink-0 ${p2hOn ? 'bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700' : 'bg-slate-600 border-slate-700 text-white hover:bg-slate-700'}" title="Aktifkan / Nonaktifkan Fitur P2H Tools">
+                        <span class="relative inline-flex items-center w-8 h-4 rounded-full bg-white/25 p-0.5 transition-all">
+                            <span class="w-3 h-3 rounded-full bg-white shadow-xs transition-transform ${p2hOn ? 'translate-x-4' : 'translate-x-0'}"></span>
+                        </span>
+                        <span>${p2hOn ? 'ON' : 'OFF'}</span>
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
+                    ${catList.map(cat => {
+                        const cnt = Array.isArray(toolsMap[cat.id]) ? toolsMap[cat.id].length : 0;
+                        const isActive = currentP2hToolCategory === cat.id;
+                        return `
+                        <button type="button" onclick="currentP2hToolCategory='${cat.id}'; renderApp(true)" class="px-2.5 py-1.5 rounded-md font-bold text-[10px] sm:text-[11px] transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${isActive ? 'bg-[#0891b2] text-white shadow-2xs' : 'text-slate-600 hover:bg-white hover:text-slate-800'}">
+                            <span>${escapeHtml(cat.label)}</span>
+                            <span class="px-1.5 py-0.5 rounded-full text-[9px] leading-none ${isActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'}">${cnt}</span>
+                        </button>`;
+                    }).join('')}
+                </div>
+                <div class="bg-amber-50/70 border border-amber-200 p-2.5 rounded-lg text-[10px] text-amber-900 font-medium flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs">
+                    <span class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-screwdriver-wrench text-amber-600"></i>
+                        Standar P2H Tools &amp; Qty untuk tipe unit <strong class="text-cyan-800">${escapeHtml(activeCatLabel)}</strong> (Form PPA-F-PLANT-171d).
+                    </span>
+                    <button type="button" onclick="resetDefaultP2hTools()" class="bg-white hover:bg-amber-100 text-amber-700 border border-amber-300 font-bold px-2.5 py-1 rounded text-[10px] shrink-0 cursor-pointer transition-colors">
+                        <i class="fa-solid fa-rotate-left mr-1"></i> Reset Default (${escapeHtml(activeCatLabel)})
+                    </button>
+                </div>
+                <form onsubmit="addP2hToolItem(event)" class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="newP2hToolName" placeholder="Tambah tool ${escapeHtml(activeCatLabel)} (misal: Shackle 8 ton)..." class="flex-1 border border-slate-300 rounded px-2.5 py-1.5 text-xs outline-none focus:border-cyan-500" required>
+                    <input type="text" id="newP2hToolQty" placeholder="Qty Std (opsional, mis: 2)" class="w-full sm:w-44 border border-slate-300 rounded px-2.5 py-1.5 text-xs outline-none focus:border-cyan-500">
+                    <button type="submit" class="bg-[#0891b2] hover:bg-cyan-700 text-white font-bold px-3 py-1.5 rounded text-xs transition-colors shadow-sm flex items-center justify-center gap-1 shrink-0 cursor-pointer">
+                        <i class="fa-solid fa-plus"></i> Tambah Tool
+                    </button>
+                </form>
+                <div class="overflow-x-auto border border-slate-200 rounded-md">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-slate-100 text-slate-600 text-[10px] border-b border-slate-200 uppercase">
+                            <tr>
+                                <th class="px-2 py-2 text-center w-10">No</th>
+                                <th class="px-2 py-2">Nama Tools (${escapeHtml(activeCatLabel)})</th>
+                                <th class="px-2 py-2 w-24 text-center">Qty Std</th>
+                                <th class="px-2 py-2 w-24 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-[11px]">
+                            ${tools.length === 0 ? `<tr><td colspan="4" class="p-4 text-center text-slate-400 italic">Belum ada daftar tools P2H untuk ${escapeHtml(activeCatLabel)}.</td></tr>` : tools.map((t, idx) => `
+                            <tr class="hover:bg-slate-50 transition-colors">
+                                <td class="px-2 py-1.5 text-center font-bold text-slate-500">${idx + 1}</td>
+                                <td class="px-2 py-1.5">
+                                    <input type="text" id="p2h_tool_name_${idx}" value="${escapeHtml(t.name || '')}" class="w-full border border-slate-200 focus:border-cyan-500 rounded px-2 py-1 text-xs font-semibold text-slate-800 outline-none bg-white">
+                                </td>
+                                <td class="px-2 py-1.5">
+                                    <input type="text" id="p2h_tool_qty_${idx}" value="${escapeHtml(t.qty_std || '')}" placeholder="-" class="w-full border border-slate-200 focus:border-cyan-500 rounded px-2 py-1 text-xs font-bold text-center text-cyan-700 outline-none bg-white">
+                                </td>
+                                <td class="px-2 py-1.5 text-center">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button type="button" onclick="updateP2hToolItem(${idx})" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1 rounded text-[10px] font-bold cursor-pointer" title="Simpan perubahan">
+                                            <i class="fa-solid fa-check"></i>
+                                        </button>
+                                        <button type="button" onclick="deleteP2hToolItem(${idx})" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-2 py-1 rounded text-[10px] font-bold cursor-pointer" title="Hapus tool">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>`;
         } else {
             const list = m[currentMasterTab] || [];
             contentHtml = `
@@ -165,6 +386,83 @@
             </div>
             <div>${contentHtml}</div>
         </div>`;
+    }
+
+    function addP2hToolItem(e) {
+        e.preventDefault();
+        const nameInput = document.getElementById('newP2hToolName');
+        const qtyInput = document.getElementById('newP2hToolQty');
+        const nameVal = nameInput ? nameInput.value.trim() : '';
+        const qtyVal = qtyInput ? qtyInput.value.trim() : '';
+        if (!nameVal) return showToast('Nama tools wajib diisi!', 'error');
+
+        const m = getMasterData();
+        m.p2h_tools = normalizeP2hToolsMap(m.p2h_tools);
+        const list = Array.isArray(m.p2h_tools[currentP2hToolCategory]) ? m.p2h_tools[currentP2hToolCategory] : [];
+        const duplicate = list.some(t => String(t.name || '').trim().toLowerCase() === nameVal.toLowerCase());
+        if (duplicate) return showToast('Nama tools tersebut sudah ada di kategori ini!', 'error');
+
+        list.push({ name: nameVal, qty_std: qtyVal });
+        m.p2h_tools[currentP2hToolCategory] = list;
+        saveMasterData(m);
+        showToast(`Tool "${nameVal}" ditambahkan ke ${getP2hCategoryLabel(currentP2hToolCategory)}!`);
+        renderApp(true);
+    }
+
+    function updateP2hToolItem(idx) {
+        const nameEl = document.getElementById(`p2h_tool_name_${idx}`);
+        const qtyEl = document.getElementById(`p2h_tool_qty_${idx}`);
+        const nameVal = nameEl ? nameEl.value.trim() : '';
+        const qtyVal = qtyEl ? qtyEl.value.trim() : '';
+        if (!nameVal) return showToast('Nama tools tidak boleh kosong!', 'error');
+
+        const m = getMasterData();
+        m.p2h_tools = normalizeP2hToolsMap(m.p2h_tools);
+        const list = m.p2h_tools[currentP2hToolCategory];
+        if (!Array.isArray(list) || !list[idx]) return;
+        list[idx] = { name: nameVal, qty_std: qtyVal };
+        saveMasterData(m);
+        showToast(`Data tool ${getP2hCategoryLabel(currentP2hToolCategory)} diperbarui!`);
+        renderApp(true);
+    }
+
+    function deleteP2hToolItem(idx) {
+        const m = getMasterData();
+        m.p2h_tools = normalizeP2hToolsMap(m.p2h_tools);
+        const list = m.p2h_tools[currentP2hToolCategory];
+        if (!Array.isArray(list) || list[idx] === undefined) return;
+        const removed = list[idx];
+        list.splice(idx, 1);
+        saveMasterData(m);
+        showToast(`Tool "${removed.name || ''}" dihapus dari ${getP2hCategoryLabel(currentP2hToolCategory)}`);
+        renderApp(true);
+    }
+
+    function resetDefaultP2hTools() {
+        const catLabel = getP2hCategoryLabel(currentP2hToolCategory);
+        openCustomConfirm(`Reset P2H Tools (${catLabel})`, `Kembalikan daftar tools ${catLabel} ke 14 item standar PPA-F-PLANT-171d?`, () => {
+            const m = getMasterData();
+            m.p2h_tools = normalizeP2hToolsMap(m.p2h_tools);
+            m.p2h_tools[currentP2hToolCategory] = defaultP2hTools.map(t => ({ ...t }));
+            saveMasterData(m);
+            showToast(`Daftar P2H Tools ${catLabel} dikembalikan ke 14 item standar.`);
+            renderApp(true);
+        });
+    }
+
+    function toggleP2hFeatureEnabled() {
+        const curUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        if (String(curUser.role || '').toUpperCase().trim() !== 'ADMIN') {
+            return showToast('Hanya Admin yang dapat mengubah status fitur P2H Tools.', 'error');
+        }
+        const m = getMasterData();
+        m.p2h_tools = normalizeP2hToolsMap(m.p2h_tools);
+        const currentlyOn = typeof isP2hToolsEnabled === 'function' ? isP2hToolsEnabled(m) : true;
+        const nextState = !currentlyOn;
+        m.p2h_tools._enabled = nextState;
+        saveMasterData(m);
+        showToast(nextState ? 'Fitur P2H Tools diaktifkan (ON)' : 'Fitur P2H Tools dinonaktifkan (OFF)', nextState ? 'success' : 'info');
+        renderApp(false);
     }
 
     function addMasterDataItem(e, key) {

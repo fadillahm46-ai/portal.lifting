@@ -1,5 +1,5 @@
 // sw.js - Service Worker untuk Portal Lifting PPA
-const CACHE_NAME = 'portal-lifting-v30';
+const CACHE_NAME = 'portal-lifting-v46';
 const APP_ICON_URL = 'https://lh3.googleusercontent.com/d/1hQZopiZU-_bQC9aRmyZndlmEF--k4h5U';
 const ASSETS_TO_CACHE = [
   './',
@@ -16,7 +16,10 @@ const ASSETS_TO_CACHE = [
   './js/08-monitoring.js',
   './js/09-manpower.js',
   './js/10-order-form.js',
-  './js/11-calendar-init.js'
+  './js/11-calendar-init.js',
+  './js/12-p2h-tools.js',
+  './assets/logo-p2h.png',
+  './assets/logo-p2h-data.js'
 ];
 
 // Install Event: Pre-cache aset inti terbaru (paksa ambil versi segar dari server)

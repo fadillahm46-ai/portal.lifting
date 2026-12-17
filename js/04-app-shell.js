@@ -1,14 +1,21 @@
     function getHomeTabForRole(role) {
         const r = String(role || '').toUpperCase().trim();
+        if (r === 'PE') return 'p2h';
         if (r === 'USER') return 'order';
         return 'dashboard';
     }
 
     function getAllowedTabsForRole(role) {
         const r = String(role || '').toUpperCase().trim();
-        if (r === 'ADMIN') return ['dashboard', 'monitoring', 'riwayat_selesai', 'order', 'rekapan_rental', 'rekapan_bigcrane', 'jadwal', 'master', 'profile'];
-        if (r === 'GL') return ['dashboard', 'monitoring', 'riwayat_selesai', 'order', 'rekapan_rental', 'rekapan_bigcrane', 'jadwal', 'profile'];
-        if (r === 'MANPOWER' || r === 'MP') return ['dashboard', 'monitoring', 'p2h', 'profile'];
+        const p2hOn = typeof isP2hToolsEnabled === 'function' ? isP2hToolsEnabled() : true;
+        if (r === 'ADMIN') return ['dashboard', 'monitoring', 'riwayat_selesai', 'order', 'rekapan_rental', 'rekapan_bigcrane', 'p2h', 'jadwal', 'master', 'profile'];
+        if (r === 'GL') return p2hOn
+            ? ['dashboard', 'monitoring', 'riwayat_selesai', 'order', 'rekapan_rental', 'rekapan_bigcrane', 'p2h', 'jadwal', 'profile']
+            : ['dashboard', 'monitoring', 'riwayat_selesai', 'order', 'rekapan_rental', 'rekapan_bigcrane', 'jadwal', 'profile'];
+        if (r === 'PE') return ['p2h', 'profile'];
+        if (r === 'MANPOWER' || r === 'MP') return p2hOn
+            ? ['dashboard', 'monitoring', 'p2h', 'profile']
+            : ['dashboard', 'monitoring', 'profile'];
         return ['order', 'monitoring', 'profile'];
     }
 
@@ -48,7 +55,7 @@
            Hanya perbarui konten tabel/dashboard di mainTabContentArea
            ======================================================== */
         if (isSilentSync && mainContentEl && shellMatchesViewport) {
-            if (currentTab === 'order' || isAnyModalOpen()) {
+            if (currentTab === 'order' || currentTab === 'p2h' || isAnyModalOpen()) {
                 window._pendingReRender = true;
                 return;
             }
@@ -67,8 +74,8 @@
                 tabContentHtml = getMonitoringView('rekapan_rental');
             } else if (currentTab === 'rekapan_bigcrane' && (user.role === 'ADMIN' || user.role === 'GL')) {
                 tabContentHtml = getMonitoringView('rekapan_bigcrane');
-            } else if (currentTab === 'p2h' && user.role === 'MANPOWER') {
-                tabContentHtml = getMpP2hView();
+            } else if (currentTab === 'p2h' && (user.role === 'MANPOWER' || user.role === 'ADMIN' || user.role === 'GL' || user.role === 'PE')) {
+                tabContentHtml = user.role === 'MANPOWER' ? getMpP2hView() : getGlAdminP2hView();
             } else if (currentTab === 'jadwal' && (user.role === 'ADMIN' || user.role === 'GL')) {
                 tabContentHtml = getKalenderBcView();
             } else if (currentTab === 'master' && user.role === 'ADMIN') {
@@ -114,16 +121,17 @@
                         <div class="flex items-center gap-2 text-cyan-700 font-bold text-base sm:text-lg uppercase tracking-tight">
                             ${logoHtmlMobile}
                             <div class="flex flex-col leading-none">
-                                <span>${user.role === 'MANPOWER' ? 'PANEL LAPANGAN' : 'SUPPORT EQUIPMENT'}</span>
+                                <span>${user.role === 'PE' ? 'RIWAYAT P2H TOOLS' : (user.role === 'MANPOWER' ? 'PANEL LAPANGAN' : 'SUPPORT EQUIPMENT')}</span>
                                 <span class="text-[9px] text-cyan-500 mt-0.5 font-semibold">PT Putra Perkasa Abadi</span>
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
+                            ${user.role !== 'PE' ? `
                             <!-- TOMBOL LONCENG NOTIFIKASI MOBILE -->
                             <button onclick="toggleNotifDropdown()" class="relative p-1.5 text-slate-600 hover:text-cyan-700 rounded-full hover:bg-slate-100 transition-colors focus:outline-none" title="Notifikasi Pekerjaan">
                                 <i class="fa-solid fa-bell text-base"></i>
                                 <span class="notif-badge-indicator hidden absolute -top-0.5 -right-0.5 bg-rose-600 text-white text-[9px] font-black px-1 min-w-[16px] h-[16px] rounded-full flex items-center justify-center border-2 border-white shadow-xs animate-pulse">0</span>
-                            </button>
+                            </button>` : ''}
                             <span class="text-[10px] sm:text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-1 rounded-md">${user.nama_lengkap}</span>
                         </div>
                     </div>` : ''}
@@ -134,7 +142,7 @@
                         ${currentTab === 'riwayat_selesai' && (user.role === 'ADMIN' || user.role === 'GL') ? getMonitoringView('riwayat_selesai') : ''}
                         ${currentTab === 'rekapan_rental' && (user.role === 'ADMIN' || user.role === 'GL') ? getMonitoringView('rekapan_rental') : ''}
                         ${currentTab === 'rekapan_bigcrane' && (user.role === 'ADMIN' || user.role === 'GL') ? getMonitoringView('rekapan_bigcrane') : ''}
-                        ${currentTab === 'p2h' && user.role === 'MANPOWER' ? getMpP2hView() : ''}
+                        ${currentTab === 'p2h' ? (user.role === 'MANPOWER' ? getMpP2hView() : ((user.role === 'ADMIN' || user.role === 'GL' || user.role === 'PE') ? getGlAdminP2hView() : '')) : ''}
                         ${currentTab === 'order' && (user.role === 'USER' || user.role === 'ADMIN' || user.role === 'GL') ? getOrderFormView() : ''}
                         ${currentTab === 'jadwal' && (user.role === 'ADMIN' || user.role === 'GL') ? getKalenderBcView() : ''}
                         ${currentTab === 'master' && user.role === 'ADMIN' ? getMasterDataView() : ''}
@@ -566,6 +574,7 @@
                                     <option value="MANPOWER">MANPOWER (MP)</option>
                                     <option value="USER">USER</option>
                                     <option value="GL">GROUP LEADER (GL)</option>
+                                    <option value="PE">PE (PLANT ENGINEER)</option>
                                     <option value="ADMIN">ADMIN</option>
                                 </select>
                             </div>
@@ -616,6 +625,35 @@
                             <button type="submit" class="flex-1 bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-2 rounded text-xs transition-colors shadow-md">Simpan Akun</button>
                         </div>
                     </form>
+                </div>
+            </div>
+
+            <div id="p2hDetailModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex justify-center items-center z-[142] hidden p-2 sm:p-4">
+                <div class="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[94vh] overflow-hidden flex flex-col">
+                    <div class="p-3 border-b border-slate-200 flex justify-between items-center gap-2 bg-slate-50 shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <div class="w-7 h-7 rounded-lg bg-cyan-50 border border-cyan-200 text-cyan-700 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-file-lines text-xs"></i>
+                            </div>
+                            <h3 class="font-bold text-slate-800 text-xs sm:text-sm truncate">Detail Formulir P2H (PPA-F-PLANT-171d)</h3>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" id="p2hDetailDownloadBtn" title="Download PDF" class="w-8 h-8 rounded-lg bg-[#0891b2] hover:bg-cyan-700 text-white flex items-center justify-center cursor-pointer shadow-xs transition-colors">
+                                <i class="fa-solid fa-download text-xs"></i>
+                            </button>
+                            <button type="button" id="p2hDetailDeleteBtn" title="Hapus P2H" class="hidden w-8 h-8 rounded-lg bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center cursor-pointer shadow-xs transition-colors">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                            <a id="p2hDetailDriveBtn" target="_blank" rel="noopener noreferrer" title="Buka di Google Drive" class="hidden w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-xs transition-colors">
+                                <i class="fa-solid fa-up-right-from-square text-xs"></i>
+                            </a>
+                            <button type="button" onclick="closeP2hDetailModal()" title="Tutup" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-600 flex items-center justify-center cursor-pointer transition-colors">
+                                <i class="fa-solid fa-times text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="p2hDetailModalBody" class="flex-1 overflow-auto p-2.5 sm:p-4 bg-slate-100/70"></div>
+                    <div id="p2hDetailModalFooter" class="hidden p-3 border-t border-slate-200 bg-white flex items-center justify-end gap-2 shrink-0"></div>
                 </div>
             </div>
 
@@ -680,7 +718,9 @@
     }
 
     function getDesktopSidebar(user, settings) {
-        const isAdmin = user.role === 'ADMIN'; const isGL = user.role === 'GL'; const isUSER = user.role === 'USER'; const isMP = user.role === 'MANPOWER';
+        const isAdmin = user.role === 'ADMIN'; const isGL = user.role === 'GL'; const isUSER = user.role === 'USER'; const isMP = user.role === 'MANPOWER'; const isPE = user.role === 'PE';
+        const p2hOn = typeof isP2hToolsEnabled === 'function' ? isP2hToolsEnabled() : true;
+        const p2hPendingCnt = (isAdmin || isGL) && typeof getPendingP2hCountForUser === 'function' ? getPendingP2hCountForUser(user) : 0;
         const logoHtmlDesktop = settings.logo_url ? `<img src="${settings.logo_url}" alt="Logo" class="w-6 h-6 object-contain rounded-sm shadow-sm">` : `<div class="bg-cyan-600 text-white p-1.5 rounded shadow-sm flex items-center justify-center"><i class="fa-solid fa-truck-moving text-[10px]"></i></div>`;
 
         return `
@@ -693,11 +733,12 @@
                         <span class="text-[9px] text-cyan-500 font-bold mt-0.5">PT Putra Perkasa Abadi</span>
                     </div>
                 </div>
+                ${!isPE ? `
                 <!-- TOMBOL LONCENG NOTIFIKASI DESKTOP -->
                 <button onclick="toggleNotifDropdown()" class="relative p-1 text-slate-600 hover:text-cyan-700 rounded-full hover:bg-slate-100 transition-colors focus:outline-none" title="Notifikasi Pekerjaan">
                     <i class="fa-solid fa-bell text-sm"></i>
                     <span class="notif-badge-indicator hidden absolute -top-1 -right-1 bg-rose-600 text-white text-[8px] font-black px-1 min-w-[14px] h-[14px] rounded-full flex items-center justify-center border border-white shadow-xs animate-pulse">0</span>
-                </button>
+                </button>` : ''}
             </div>
             
             <div class="flex-1 overflow-y-auto py-3 px-2 flex flex-col gap-1 hide-scrollbar">
@@ -705,15 +746,17 @@
                 
                 ${(isAdmin || isGL || isMP) ? `<button onclick="switchTab('dashboard')" class="w-full text-left px-3 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 flex items-center gap-2 ${currentTab === 'dashboard' ? 'nav-active shadow-sm' : 'text-slate-600 hover:bg-slate-50'}"><i class="fa-solid fa-chart-pie w-5 text-center text-sm"></i> Dashboard</button>` : ''}
                 
-                <button onclick="switchTab('monitoring')" class="w-full text-left px-3 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 flex items-center gap-2 ${currentTab === 'monitoring' ? 'nav-active shadow-sm' : 'text-slate-600 hover:bg-slate-50'}"><i class="fa-solid ${isMP ? 'fa-hard-hat' : 'fa-list-check'} w-5 text-center text-sm"></i> ${isMP ? 'Tugas Aktif' : 'Data Order'}</button>
+                ${!isPE ? `<button onclick="switchTab('monitoring')" class="w-full text-left px-3 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 flex items-center gap-2 ${currentTab === 'monitoring' ? 'nav-active shadow-sm' : 'text-slate-600 hover:bg-slate-50'}"><i class="fa-solid ${isMP ? 'fa-hard-hat' : 'fa-list-check'} w-5 text-center text-sm"></i> ${isMP ? 'Tugas Aktif' : 'Data Order'}</button>` : ''}
                 ${(isAdmin || isGL) ? `<button onclick="switchTab('riwayat_selesai')" class="w-full text-left px-3 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 flex items-center gap-2 ${currentTab === 'riwayat_selesai' ? 'nav-active shadow-sm' : 'text-slate-600 hover:bg-slate-50'}"><i class="fa-solid fa-circle-check w-5 text-center text-sm"></i> Riwayat Selesai</button>` : ''}
                 
-                ${isMP ? `<button onclick="switchTab('p2h')" class="w-full text-left px-3 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 flex items-center gap-2 ${currentTab === 'p2h' ? 'nav-active shadow-sm' : 'text-slate-600 hover:bg-slate-50'}"><i class="fa-solid fa-screwdriver-wrench w-5 text-center text-sm"></i> P2H Tools</button>` : ''}
+                ${(isMP && p2hOn) ? `<button onclick="switchTab('p2h')" class="w-full text-left px-3 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 flex items-center gap-2 ${currentTab === 'p2h' ? 'nav-active shadow-sm' : 'text-slate-600 hover:bg-slate-50'}"><i class="fa-solid fa-screwdriver-wrench w-5 text-center text-sm"></i> P2H Tools</button>` : ''}
+                ${isPE ? `<button onclick="switchTab('p2h')" class="w-full text-left px-3 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 flex items-center gap-2 ${currentTab === 'p2h' ? 'nav-active shadow-sm' : 'text-slate-600 hover:bg-slate-50'}"><i class="fa-solid fa-screwdriver-wrench w-5 text-center text-sm"></i> P2H Tools</button>` : ''}
 
                 ${(isUSER || isAdmin || isGL) ? `<button onclick="switchTab('order')" class="w-full text-left px-3 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 flex items-center gap-2 ${currentTab === 'order' ? 'nav-active shadow-sm' : 'text-slate-600 hover:bg-slate-50'}"><i class="fa-solid fa-plus w-5 text-center text-sm"></i> Buat Order</button>` : ''}
                 
                 ${(isAdmin || isGL) ? `<button onclick="switchTab('rekapan_rental')" class="w-full text-left px-3 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 flex items-center gap-2 ${currentTab === 'rekapan_rental' ? 'nav-active shadow-sm' : 'text-slate-600 hover:bg-slate-50'}"><i class="fa-solid fa-file-invoice w-5 text-center text-sm"></i> Rekapan Rental</button>` : ''}
                 ${(isAdmin || isGL) ? `<button onclick="switchTab('rekapan_bigcrane')" class="w-full text-left px-3 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 flex items-center gap-2 ${currentTab === 'rekapan_bigcrane' ? 'nav-active shadow-sm' : 'text-slate-600 hover:bg-slate-50'}"><i class="fa-solid fa-file-contract w-5 text-center text-sm"></i> Rekapan Big Crane</button>` : ''}
+                ${(isAdmin || (isGL && p2hOn)) ? `<button onclick="switchTab('p2h')" class="w-full text-left px-3 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 flex items-center justify-between gap-1 ${currentTab === 'p2h' ? 'nav-active shadow-sm' : 'text-slate-600 hover:bg-slate-50'}"><span class="flex items-center gap-2"><i class="fa-solid fa-screwdriver-wrench w-5 text-center text-sm"></i> P2H Tools</span>${(isAdmin && !p2hOn) ? `<span class="bg-slate-200 text-slate-600 text-[8px] font-black px-1.5 py-0.5 rounded-full leading-none">OFF</span>` : (p2hPendingCnt > 0 ? `<span class="bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full leading-none">${p2hPendingCnt}</span>` : '')}</button>` : ''}
                 ${(isAdmin || isGL) ? `<button onclick="switchTab('jadwal')" class="w-full text-left px-3 py-2 rounded-lg text-[11px] font-semibold transition-all duration-300 flex items-center gap-2 ${currentTab === 'jadwal' ? 'nav-active shadow-sm' : 'text-slate-600 hover:bg-slate-50'}"><i class="fa-regular fa-calendar-days w-5 text-center text-sm"></i> Kalender Big Crane</button>` : ''}
 
                 <div class="text-[9px] font-bold text-slate-400 tracking-wider mt-4 mb-1 ml-1 uppercase">Akun</div>
@@ -731,6 +774,7 @@
     window._isUserTabSwitch = false;
 
     function getMobileNav(user) {
+        const p2hOn = typeof isP2hToolsEnabled === 'function' ? isP2hToolsEnabled() : true;
         let tabs = [];
         if (user.role === 'ADMIN' || user.role === 'GL') {
             tabs = [
@@ -740,6 +784,11 @@
                 { id: 'riwayat_selesai', label: 'Riwayat', icon: 'fa-solid fa-circle-check' },
                 { id: 'profile', label: 'Profil', icon: 'fa-solid fa-user' }
             ];
+        } else if (user.role === 'PE') {
+            tabs = [
+                { id: 'p2h', label: 'P2H Tools', icon: 'fa-solid fa-screwdriver-wrench' },
+                { id: 'profile', label: 'Profil', icon: 'fa-solid fa-user' }
+            ];
         } else if (user.role === 'USER') {
             tabs = [
                 { id: 'monitoring', label: 'Data', icon: 'fa-solid fa-list-check' },
@@ -747,16 +796,17 @@
                 { id: 'profile', label: 'Profil', icon: 'fa-solid fa-user' }
             ];
         } else {
-            // MANPOWER (MP): 4 Menu berurutan (Dashboard, Tugas Aktif, P2H Tools, Profil)
+            // MANPOWER (MP): 4 Menu berurutan (Dashboard, Tugas Aktif, P2H Tools jika aktif, Profil)
             tabs = [
                 { id: 'dashboard', label: 'Dashboard', icon: 'fa-solid fa-chart-pie' },
                 { id: 'monitoring', label: 'Tugas Aktif', icon: 'fa-solid fa-hard-hat' },
-                { id: 'p2h', label: 'P2H Tools', icon: 'fa-solid fa-screwdriver-wrench' },
+                ...(p2hOn ? [{ id: 'p2h', label: 'P2H Tools', icon: 'fa-solid fa-screwdriver-wrench' }] : []),
                 { id: 'profile', label: 'Profil', icon: 'fa-solid fa-user' }
             ];
         }
 
-        const navTargetTab = ['jadwal', 'rekapan_rental', 'rekapan_bigcrane', 'master'].includes(currentTab) ? 'profile' : currentTab;
+        const isAdminOrGl = user.role === 'ADMIN' || user.role === 'GL';
+        const navTargetTab = ((isAdminOrGl && ['jadwal', 'rekapan_rental', 'rekapan_bigcrane', 'master', 'p2h'].includes(currentTab)) || (!isAdminOrGl && ['jadwal', 'rekapan_rental', 'rekapan_bigcrane', 'master'].includes(currentTab))) ? 'profile' : currentTab;
         let activeIdx = tabs.findIndex(t => t.id === navTargetTab);
         if (activeIdx === -1) activeIdx = 0;
         const count = tabs.length;
@@ -823,17 +873,21 @@
         const user = JSON.parse(localStorage.getItem('lifting_user'));
         if (!user) return;
 
+        const p2hOn = typeof isP2hToolsEnabled === 'function' ? isP2hToolsEnabled() : true;
         let tabs = [];
         if (user.role === 'ADMIN' || user.role === 'GL') {
             tabs = ['dashboard', 'monitoring', 'order', 'riwayat_selesai', 'profile'];
+        } else if (user.role === 'PE') {
+            tabs = ['p2h', 'profile'];
         } else if (user.role === 'USER') {
             tabs = ['monitoring', 'order', 'profile'];
         } else {
-            // MANPOWER (MP): Menghitung posisi 4 tab (Dashboard, Monitoring/Tugas, P2H, Profile)
-            tabs = ['dashboard', 'monitoring', 'p2h', 'profile'];
+            // MANPOWER (MP): Menghitung posisi tab (Dashboard, Monitoring/Tugas, P2H jika aktif, Profile)
+            tabs = p2hOn ? ['dashboard', 'monitoring', 'p2h', 'profile'] : ['dashboard', 'monitoring', 'profile'];
         }
 
-        const navTargetTab = ['jadwal', 'rekapan_rental', 'rekapan_bigcrane', 'master'].includes(currentTab) ? 'profile' : currentTab;
+        const isAdminOrGl = user.role === 'ADMIN' || user.role === 'GL';
+        const navTargetTab = ((isAdminOrGl && ['jadwal', 'rekapan_rental', 'rekapan_bigcrane', 'master', 'p2h'].includes(currentTab)) || (!isAdminOrGl && ['jadwal', 'rekapan_rental', 'rekapan_bigcrane', 'master'].includes(currentTab))) ? 'profile' : currentTab;
         let newIdx = tabs.indexOf(navTargetTab);
         if (newIdx === -1) newIdx = 0;
         const count = tabs.length;

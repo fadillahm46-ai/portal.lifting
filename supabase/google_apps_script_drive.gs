@@ -13,11 +13,13 @@ const SPREADSHEET_ID = "1if76q2PfrLxIJCpn5LJ4Z_YOISjDBpUw0TAZ8VyAVd4";
 const FOLDER_ID      = "15-wi1joEK07e307QlAdmUg3z9bC7ajHl";
 const SHEET_NAME     = "FOTO_ORDERS";
 const PDF_SHEET_NAME = "BERKAS_PDF";
+const P2H_SHEET_NAME = "P2H_TOOLS";
 const GAS_API_SECRET = "PPA_LIFTING_DRIVE_2026_SEC";
 const REQUIRE_TOKEN  = true;
 
 const SUBFOLDER_RENTAL   = "Rekapan Rental (PDF)";
 const SUBFOLDER_BIGCRANE = "Rekapan Bigcrane (PDF)";
+const SUBFOLDER_P2H      = "P2H Tools (PDF)";
 
 function getTargetFolder_() {
   return DriveApp.getFolderById(FOLDER_ID);
@@ -138,7 +140,9 @@ function doPost(e) {
     if (action === 'upload_pdf' || mimeType === 'application/pdf') {
       const pdfName = /\.pdf$/i.test(fileName) ? fileName : (fileName + '.pdf');
       const pdfBlob = Utilities.newBlob(decoded, 'application/pdf', pdfName);
-      const subFolderName = (category === 'bigcrane') ? SUBFOLDER_BIGCRANE : SUBFOLDER_RENTAL;
+      const subFolderName = (category === 'p2h')
+        ? SUBFOLDER_P2H
+        : ((category === 'bigcrane') ? SUBFOLDER_BIGCRANE : SUBFOLDER_RENTAL);
       const targetFolder = getOrCreateSubFolder_(rootFolder, subFolderName);
 
       // Jika sudah ada file lama dengan nama sama di folder tujuan, pindahkan ke trash agar tidak duplikat
@@ -156,24 +160,42 @@ function doPost(e) {
       const viewUrl = 'https://drive.google.com/file/d/' + file.getId() + '/view';
       const downloadUrl = 'https://drive.google.com/uc?export=download&id=' + file.getId();
 
-      // Catat / update log berkas PDF ke sheet BERKAS_PDF di Spreadsheet
+      // Catat / update log berkas PDF ke sheet sesuai kategori (BERKAS_PDF atau P2H_TOOLS)
       try {
-        const pdfSheet = getOrCreateSheet_(ss, PDF_SHEET_NAME, [
-          'Timestamp', 'Kategori', 'No WO', 'Nama File', 'File ID', 'Link PDF', 'Link Download'
-        ]);
-        const rows = pdfSheet.getDataRange().getValues();
-        let updatedRowIdx = -1;
-        for (let i = 1; i < rows.length; i++) {
-          if (String(rows[i][2] || '').trim() === noWo && String(rows[i][1] || '').trim() === (category || 'rental')) {
-            updatedRowIdx = i + 1;
-            break;
-          }
-        }
-        const rowData = [new Date(), category || 'rental', noWo, file.getName(), file.getId(), viewUrl, downloadUrl];
-        if (updatedRowIdx > 0) {
-          pdfSheet.getRange(updatedRowIdx, 1, 1, rowData.length).setValues([rowData]);
+        if (category === 'p2h') {
+          const p2hSheet = getOrCreateSheet_(ss, P2H_SHEET_NAME, [
+            'Timestamp', 'Kode P2H', 'Unit', 'Nama Rigger', 'Nama GL', 'Status Kelayakan', 'Nama File', 'File ID', 'Link PDF', 'Link Download'
+          ]);
+          p2hSheet.appendRow([
+            new Date(),
+            noWo || String(data.p2h_code || ''),
+            String(data.unit_code || ''),
+            String(data.nama_rigger || ''),
+            String(data.nama_gl || ''),
+            String(data.status_kelayakan || ''),
+            file.getName(),
+            file.getId(),
+            viewUrl,
+            downloadUrl
+          ]);
         } else {
-          pdfSheet.appendRow(rowData);
+          const pdfSheet = getOrCreateSheet_(ss, PDF_SHEET_NAME, [
+            'Timestamp', 'Kategori', 'No WO', 'Nama File', 'File ID', 'Link PDF', 'Link Download'
+          ]);
+          const rows = pdfSheet.getDataRange().getValues();
+          let updatedRowIdx = -1;
+          for (let i = 1; i < rows.length; i++) {
+            if (String(rows[i][2] || '').trim() === noWo && String(rows[i][1] || '').trim() === (category || 'rental')) {
+              updatedRowIdx = i + 1;
+              break;
+            }
+          }
+          const rowData = [new Date(), category || 'rental', noWo, file.getName(), file.getId(), viewUrl, downloadUrl];
+          if (updatedRowIdx > 0) {
+            pdfSheet.getRange(updatedRowIdx, 1, 1, rowData.length).setValues([rowData]);
+          } else {
+            pdfSheet.appendRow(rowData);
+          }
         }
       } catch (_) {}
 

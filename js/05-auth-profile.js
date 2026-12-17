@@ -253,7 +253,7 @@
 
                 localStorage.setItem('lifting_user', JSON.stringify(verifiedUser));
                 localStorage.removeItem('lifting_order_draft');
-                const homeTab = (verifiedUser.role === 'ADMIN' || verifiedUser.role === 'GL') ? 'dashboard' : (verifiedUser.role === 'USER' ? 'order' : 'dashboard');
+                const homeTab = typeof getHomeTabForRole === 'function' ? getHomeTabForRole(verifiedUser.role) : ((verifiedUser.role === 'ADMIN' || verifiedUser.role === 'GL') ? 'dashboard' : (verifiedUser.role === 'PE' ? 'p2h' : (verifiedUser.role === 'USER' ? 'order' : 'dashboard')));
                 currentTab = homeTab;
                 window.location.hash = homeTab;
 
@@ -296,7 +296,11 @@
         localStorage.removeItem('lifting_user');
         localStorage.removeItem('lifting_orders');
         localStorage.removeItem('lifting_static_sync_ts');
+        localStorage.removeItem('lifting_users_sync_ts');
         localStorage.removeItem('lifting_unit_sync_ts');
+        window._p2hGlFetchAttempted = false;
+        window._p2hRemoteGlUsers = [];
+        window._p2hApprovalFetchedKey = null;
         window.location.hash = ''; 
         renderApp(false); 
     }
@@ -617,9 +621,28 @@
                 <i class="fa-solid fa-chevron-right text-slate-300 text-xs group-hover:translate-x-0.5 group-hover:text-cyan-500 transition-all"></i>
             </button>
 
-            <!-- Menu Jadwal BC, Rekapan Rental & Bigcrane (Mode HP khusus Admin & GL) -->
-            ${(user.role === 'ADMIN' || user.role === 'GL') ? `
+            <!-- Menu Jadwal BC, Rekapan Rental, Bigcrane & P2H Tools (Mode HP khusus Admin & GL) -->
+            ${(user.role === 'ADMIN' || user.role === 'GL') ? (() => {
+                const p2hPendingCnt = typeof getPendingP2hCountForUser === 'function' ? getPendingP2hCountForUser(user) : 0;
+                const p2hOn = typeof isP2hToolsEnabled === 'function' ? isP2hToolsEnabled() : true;
+                return `
             <div class="md:hidden space-y-3">
+                ${(user.role === 'ADMIN' || p2hOn) ? `
+                <button onclick="switchTab('p2h')" class="w-full bg-white rounded-2xl shadow-sm border border-slate-100 p-3.5 hover:border-amber-300 transition-all text-left flex items-center justify-between cursor-pointer group">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl shrink-0">
+                            <i class="fa-solid fa-screwdriver-wrench"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-slate-800 text-xs sm:text-sm flex items-center gap-1.5">
+                                <span>P2H Tools</span>
+                                ${(user.role === 'ADMIN' && !p2hOn) ? `<span class="bg-slate-200 text-slate-600 text-[9px] font-black px-1.5 py-0.5 rounded-full leading-none">OFF</span>` : (p2hPendingCnt > 0 ? `<span class="bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full leading-none">${p2hPendingCnt}</span>` : '')}
+                            </div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">Approval &amp; Riwayat P2H Rigger</div>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-slate-300 text-xs group-hover:translate-x-0.5 group-hover:text-amber-500 transition-all"></i>
+                </button>` : ''}
                 <button onclick="switchTab('jadwal')" class="w-full bg-white rounded-2xl shadow-sm border border-slate-100 p-3.5 hover:border-cyan-300 transition-all text-left flex items-center justify-between cursor-pointer group">
                     <div class="flex items-center gap-3.5">
                         <div class="w-11 h-11 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center text-xl shrink-0">
@@ -656,7 +679,8 @@
                     </div>
                     <i class="fa-solid fa-chevron-right text-slate-300 text-xs group-hover:translate-x-0.5 group-hover:text-indigo-500 transition-all"></i>
                 </button>
-            </div>` : ''}
+            </div>`;
+            })() : ''}
 
             <!-- Item 3: Master Data (Hanya untuk Admin) -->
             ${user.role === 'ADMIN' ? `

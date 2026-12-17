@@ -4,7 +4,7 @@
             'editJobModal', 'detailJobModal', 'unitStatusModal', 'uploadBerkasModal',
             'assignedJobModal', 'dayJobsModal', 'globalConfirmModal', 
             'resetPwdModal', 'profileBiodataModal', 'profileSettingsModal', 
-            'createUserModal', 'imageViewerModal', 'successModal'
+            'createUserModal', 'imageViewerModal', 'successModal', 'p2hRejectModal', 'p2hDetailModal'
         ];
         for (let i = 0; i < modalIds.length; i++) {
             const el = document.getElementById(modalIds[i]);
@@ -12,9 +12,9 @@
                 return true;
             }
         }
-        // Hanya cegah render jika user sedang mengetik di formulir Buat Order
+        // Hanya cegah render jika user sedang mengetik di formulir Buat Order atau P2H Tools
         const active = document.activeElement;
-        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') && currentTab === 'order') {
+        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') && (currentTab === 'order' || currentTab === 'p2h')) {
             return true;
         }
         return false;
@@ -316,6 +316,7 @@
     function handleRealtimeMasterChange(payload) {
         try {
             if (payload.new && payload.new.id === 1) {
+                const prevEnabled = typeof isP2hToolsEnabled === 'function' ? isP2hToolsEnabled() : true;
                 const updatedMaster = { ...payload.new };
                 const mergedColors = { ...(updatedMaster.perusahaan_colors || {}) };
                 try {
@@ -333,9 +334,22 @@
                     }
                 } catch (e2) {}
                 updatedMaster.perusahaan_colors = mergedColors;
+                const rawIncomingP2h = updatedMaster.p2h_tools;
+                const hasServerP2h = (Array.isArray(rawIncomingP2h) && rawIncomingP2h.length > 0)
+                    || (rawIncomingP2h && typeof rawIncomingP2h === 'object' && !Array.isArray(rawIncomingP2h) && Object.keys(rawIncomingP2h).length > 0);
+                if (hasServerP2h) {
+                    updatedMaster.p2h_tools = normalizeP2hToolsMap(rawIncomingP2h);
+                } else {
+                    const prevMaster = getMasterData();
+                    updatedMaster.p2h_tools = normalizeP2hToolsMap(prevMaster.p2h_tools);
+                }
                 localStorage.setItem('lifting_master_data', JSON.stringify(updatedMaster));
-                if (currentTab === 'master' && !isAnyModalOpen()) renderApp(true);
-                else if (currentTab === 'master') window._pendingReRender = true;
+                const nextEnabled = typeof isP2hToolsEnabled === 'function' ? isP2hToolsEnabled(updatedMaster) : true;
+                if (prevEnabled !== nextEnabled) {
+                    if (!isAnyModalOpen()) renderApp(false);
+                    else window._pendingReRender = true;
+                } else if ((currentTab === 'master' || currentTab === 'p2h') && !isAnyModalOpen()) renderApp(true);
+                else if (currentTab === 'master' || currentTab === 'p2h') window._pendingReRender = true;
             }
         } catch (e) {}
     }
@@ -531,6 +545,16 @@
             const hasMaster = !!localStorage.getItem('lifting_master_data');
             const hasSettings = !!localStorage.getItem('lifting_settings');
             return hasUsers && hasMaster && hasSettings;
+        } catch (e) { return false; }
+    }
+
+    function isUsersCacheFresh(ttlMs = STATIC_CACHE_TTL_MS) {
+        try {
+            const ts = parseInt(localStorage.getItem('lifting_users_sync_ts') || '0', 10);
+            if (!ts || (Date.now() - ts) > ttlMs) return false;
+            const parsed = JSON.parse(localStorage.getItem('lifting_users') || '[]');
+            const minDefaultLen = typeof defaultUsers !== 'undefined' && Array.isArray(defaultUsers) ? defaultUsers.length : 4;
+            return Array.isArray(parsed) && parsed.length > minDefaultLen;
         } catch (e) { return false; }
     }
 
@@ -790,18 +814,19 @@
         lastFetchTimestamp = now;
 
         const isLoggedIn = !!currentUser;
+        const isPeRole = currentRole === 'PE';
         const isWindowFull = isManual || forceFull;
         const windowDays = isWindowFull ? INITIAL_ORDER_WINDOW_DAYS : DELTA_ORDER_WINDOW_DAYS;
         const windowStartDate = getPastDateISO(windowDays);
 
         const shouldFetchStatic = isLoggedIn ? (isManual || (forceFull && !isStaticCacheFresh())) : !isStaticCacheFresh();
-        const shouldFetchUsers = isLoggedIn && currentRole !== 'USER' && shouldFetchStatic;
-        const shouldFetchUnits = isLoggedIn && (isManual || !isRealtimeConnected() || !isUnitStatusCacheFresh());
-        const shouldFetchCompanyStatus = isLoggedIn && shouldFetchStatic;
+        const shouldFetchUsers = isLoggedIn && !isPeRole && currentRole !== 'USER' && (isManual || !isUsersCacheFresh());
+        const shouldFetchUnits = isLoggedIn && !isPeRole && (isManual || !isRealtimeConnected() || !isUnitStatusCacheFresh());
+        const shouldFetchCompanyStatus = isLoggedIn && !isPeRole && shouldFetchStatic;
 
         try {
             const [serverOrdersData, resSettings, resUsers, resMaster, resUnitStatus, resCompanyStatus] = await Promise.all([
-                isLoggedIn ? fetchOrdersWindowFromSupabase({ startDate: windowStartDate, includeActive: true, userRole: currentRole, userNrp: currentUser.nrp }) : Promise.resolve(null),
+                (isLoggedIn && !isPeRole) ? fetchOrdersWindowFromSupabase({ startDate: windowStartDate, includeActive: true, userRole: currentRole, userNrp: currentUser.nrp }) : Promise.resolve(null),
                 shouldFetchStatic ? fetch(`${SUPABASE_URL}/rest/v1/settings?id=eq.1&select=*`, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }).catch(() => null) : Promise.resolve(null),
                 shouldFetchUsers ? fetch(`${SUPABASE_URL}/rest/v1/users?select=${USER_SELECT_COLUMNS}`, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }).catch(() => null) : Promise.resolve(null),
                 shouldFetchStatic ? fetch(`${SUPABASE_URL}/rest/v1/master_data?id=eq.1&select=*`, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }).catch(() => null) : Promise.resolve(null),
@@ -814,6 +839,7 @@
             }
 
             let shouldRender = false;
+            let p2hEnabledChanged = false;
             
             // 1. Sinkronisasi Data Order (Merge presisi per-window, tetap anti-zombie & simpan arsip lokal)
             if (Array.isArray(serverOrdersData)) {
@@ -883,21 +909,43 @@
 
             // 2. Sinkronisasi Master Data, Settings, dan Users TERLEBIH DAHULU sebelum overlay Company Status
             if (resSettings && resSettings.ok) { const data = await resSettings.json(); if(data && data.length > 0) { let ds = JSON.stringify(data[0]); if(localStorage.getItem('lifting_settings') !== ds) { localStorage.setItem('lifting_settings', ds); shouldRender = true; } } }
-            if (resUsers && resUsers.ok) { const data = await resUsers.json(); if(Array.isArray(data) && data.length > 0) { let ds = JSON.stringify(data); if(localStorage.getItem('lifting_users') !== ds) { localStorage.setItem('lifting_users', ds); shouldRender = true; } } }
+            if (resUsers && resUsers.ok) {
+                const data = await resUsers.json();
+                if (Array.isArray(data) && data.length > 0) {
+                    try { localStorage.setItem('lifting_users_sync_ts', String(Date.now())); } catch (e) {}
+                    let ds = JSON.stringify(data);
+                    if (localStorage.getItem('lifting_users') !== ds) {
+                        localStorage.setItem('lifting_users', ds);
+                        shouldRender = true;
+                        if (currentTab === 'p2h' && typeof refreshP2hGlSelectOptions === 'function') {
+                            refreshP2hGlSelectOptions();
+                        }
+                    }
+                }
+            }
             if (resMaster && resMaster.ok) {
                 const data = await resMaster.json();
                 if (data && data.length > 0) {
                     const incomingMaster = { ...data[0] };
                     const prevMaster = getMasterData();
-                    // Pertahankan warna perusahaan terbaru dari company_status jika belum ikut di resCompanyStatus
+                    // Pertahankan warna perusahaan terbaru dari company_status & daftar P2H tools jika belum ada di server
                     incomingMaster.perusahaan_colors = {
                         ...(incomingMaster.perusahaan_colors || {}),
                         ...(prevMaster.perusahaan_colors || {})
                     };
+                    const rawIncomingP2h = incomingMaster.p2h_tools;
+                    const hasServerP2h = (Array.isArray(rawIncomingP2h) && rawIncomingP2h.length > 0)
+                        || (rawIncomingP2h && typeof rawIncomingP2h === 'object' && !Array.isArray(rawIncomingP2h) && Object.keys(rawIncomingP2h).length > 0);
+                    incomingMaster.p2h_tools = hasServerP2h
+                        ? normalizeP2hToolsMap(rawIncomingP2h)
+                        : normalizeP2hToolsMap(prevMaster.p2h_tools);
+                    const prevEnabled = typeof isP2hToolsEnabled === 'function' ? isP2hToolsEnabled(prevMaster) : true;
+                    const nextEnabled = typeof isP2hToolsEnabled === 'function' ? isP2hToolsEnabled(incomingMaster) : true;
                     let ds = JSON.stringify(incomingMaster);
                     if (localStorage.getItem('lifting_master_data') !== ds) {
                         localStorage.setItem('lifting_master_data', ds);
                         shouldRender = true;
+                        if (prevEnabled !== nextEnabled) p2hEnabledChanged = true;
                     }
                 }
             }
@@ -980,7 +1028,7 @@
                 scheduleReRender(false); 
             } else if(shouldRender) { 
                 if (currentTab !== 'order' && !isAnyModalOpen()) {
-                    scheduleReRender(true); 
+                    scheduleReRender(!p2hEnabledChanged); 
                 } else {
                     window._pendingReRender = true;
                 }
@@ -1006,7 +1054,7 @@
         if (!SUPABASE_KEY || SUPABASE_KEY.includes('PASTE_KUNCI')) return;
         try {
             if (!data) return;
-            const payload = {
+            const basePayload = {
                 id: 1,
                 perusahaan: data.perusahaan || [],
                 departemen: data.departemen || [],
@@ -1021,10 +1069,17 @@
                 unit_status_map: data.unit_status_map || {},
                 updated_at: new Date().toISOString()
             };
+            const fullPayload = {
+                ...basePayload,
+                p2h_tools: normalizeP2hToolsMap(data.p2h_tools)
+            };
             if (supabaseClient) {
-                await supabaseClient.from('master_data').upsert(payload, { onConflict: 'id' });
+                const { error } = await supabaseClient.from('master_data').upsert(fullPayload, { onConflict: 'id' });
+                if (error && String(error.message || '').toLowerCase().includes('p2h_tools')) {
+                    await supabaseClient.from('master_data').upsert(basePayload, { onConflict: 'id' });
+                }
             } else {
-                await fetch(`${SUPABASE_URL}/rest/v1/master_data?id=eq.1`, {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/master_data?id=eq.1`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -1032,8 +1087,20 @@
                         'Authorization': `Bearer ${SUPABASE_KEY}`,
                         'Prefer': 'resolution=merge-duplicates'
                     },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(fullPayload)
                 });
+                if (!res.ok) {
+                    await fetch(`${SUPABASE_URL}/rest/v1/master_data?id=eq.1`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': SUPABASE_KEY,
+                            'Authorization': `Bearer ${SUPABASE_KEY}`,
+                            'Prefer': 'resolution=merge-duplicates'
+                        },
+                        body: JSON.stringify(basePayload)
+                    });
+                }
             }
         } catch (e) {}
     }
@@ -1343,22 +1410,6 @@
                 Ringkasan performa jam kerja dan statistik operasional lapangan segera hadir.
             </p>
             <div class="mt-4 px-3 py-1 bg-cyan-50 border border-cyan-200 rounded-full text-[10px] font-bold text-cyan-700 shadow-2xs">
-                <i class="fa-solid fa-clock-rotate-left mr-1"></i> Segera Hadir
-            </div>
-        </div>`;
-    }
-
-    function getMpP2hView() {
-        return `
-        <div class="max-w-md w-full mx-auto pt-6 pb-8 px-4 flex flex-col items-center justify-center min-h-[60vh] text-center">
-            <div class="w-16 h-16 bg-amber-50 border border-amber-200 text-amber-600 rounded-2xl flex items-center justify-center text-2xl mb-4 shadow-xs">
-                <i class="fa-solid fa-screwdriver-wrench"></i>
-            </div>
-            <h2 class="text-sm sm:text-base font-bold text-slate-800 tracking-tight uppercase">P2H Tools</h2>
-            <p class="text-xs text-slate-500 font-medium mt-1.5 max-w-xs leading-relaxed">
-                Pemeriksaan dan Pemeliharaan Harian (P2H) unit & perlengkapan lifting lapangan segera hadir.
-            </p>
-            <div class="mt-4 px-3 py-1 bg-amber-50 border border-amber-200 rounded-full text-[10px] font-bold text-amber-700 shadow-2xs">
                 <i class="fa-solid fa-clock-rotate-left mr-1"></i> Segera Hadir
             </div>
         </div>`;
