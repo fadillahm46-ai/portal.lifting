@@ -849,6 +849,10 @@
             `;
         }
 
+        const curRole = String((currentUser && currentUser.role) || '').toUpperCase().trim();
+        const jobStatusUpper = String(job.status || '').toUpperCase().trim();
+        const canCancelJob = (curRole === 'ADMIN' || curRole === 'GL') && jobStatusUpper !== 'COMPLETED' && jobStatusUpper !== 'CANCELED';
+
         document.getElementById('editJobContent').innerHTML = `
             <form onsubmit="saveAdminEditJob(event, '${wo}')" class="space-y-2">
                 <div class="bg-cyan-50 border border-cyan-100 p-2 rounded-sm mb-2 flex items-center justify-between">
@@ -908,9 +912,10 @@
                 
                 ${aktualHtml}
                 
-                <div class="flex gap-1.5 mt-3 pt-2 border-t border-slate-200">
-                    ${currentUser.role === 'ADMIN' ? `<button type="button" onclick="confirmHapusOrder('${job.no_wo}')" class="bg-red-50 text-red-600 font-bold px-3 py-1.5 rounded-sm text-[11px] transition-colors border-0" title="Hapus Order"><i class="fa-solid fa-trash"></i> Hapus</button>` : ''}
-                    <button type="submit" class="flex-1 bg-[#0891b2] hover:bg-cyan-700 text-white font-bold py-1.5 rounded-sm text-[11px] transition-colors shadow-sm">${job.status === 'COMPLETED' ? 'Simpan Revisi' : 'Simpan & Validasi'}</button>
+                <div id="editJobFooterBtns" class="flex gap-1.5 mt-3 pt-2 border-t border-slate-200">
+                    ${curRole === 'ADMIN' ? `<button type="button" id="btnEditJobHapus" onclick="confirmHapusOrder('${escapeHtml(job.no_wo)}')" class="bg-red-50 hover:bg-red-100 text-red-600 font-bold px-2.5 py-1.5 rounded-sm text-[11px] whitespace-nowrap transition-colors border-0 cursor-pointer" title="Hapus Order"><i class="fa-solid fa-trash"></i> Hapus</button>` : ''}
+                    ${canCancelJob ? `<button type="button" id="btnEditJobCancel" onclick="initiateAdminCancelJob('${escapeHtml(job.no_wo)}')" title="Batalkan Job" class="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-bold ${curRole === 'ADMIN' ? 'px-2.5' : 'px-3'} py-1.5 rounded-sm text-[11px] whitespace-nowrap transition-colors cursor-pointer"><i class="fa-solid fa-ban"></i> Cancel</button>` : ''}
+                    <button type="submit" id="btnEditJobSave" class="flex-1 bg-[#0891b2] hover:bg-cyan-700 text-white font-bold py-1.5 px-2.5 rounded-sm text-[11px] whitespace-nowrap transition-colors shadow-sm cursor-pointer">${job.status === 'COMPLETED' ? 'Simpan Revisi' : 'Simpan & Validasi'}</button>
                 </div>
             </form>
         `;
@@ -1049,5 +1054,38 @@
                 renderApp(true);
             }
         );
+    }
+
+    function initiateAdminCancelJob(wo) {
+        const curUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        const role = String(curUser.role || '').toUpperCase().trim();
+        if (role !== 'ADMIN' && role !== 'GL') {
+            return showToast('Akses ditolak. Hanya Admin atau GL yang dapat membatalkan job.', 'error');
+        }
+        const job = getOrders().find(j => j.no_wo === wo);
+        if (!job) return;
+        const statusUpper = String(job.status || '').toUpperCase().trim();
+        if (statusUpper === 'COMPLETED') {
+            return showToast('Job yang sudah COMPLETED tidak dapat dibatalkan.', 'error');
+        }
+        if (statusUpper === 'CANCELED') {
+            return showToast('Job ini sudah berstatus CANCELED.', 'info');
+        }
+        initiateCancelJob(wo);
+
+        // Prefill unit, operator, dan rigger dari pilihan di modal Edit jika belum terisi pada modal Cancel
+        const pairMap = [
+            ['edit_unit', 'cancel_unit'],
+            ['edit_op', 'cancel_operator'],
+            ['edit_rig', 'cancel_rigger'],
+            ['edit_rig2', 'cancel_rigger2']
+        ];
+        pairMap.forEach(([srcId, dstId]) => {
+            const srcEl = document.getElementById(srcId);
+            const dstEl = document.getElementById(dstId);
+            if (srcEl && dstEl && srcEl.value && !dstEl.value) {
+                dstEl.value = srcEl.value;
+            }
+        });
     }
 

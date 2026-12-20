@@ -690,14 +690,27 @@
         const cancelRig = document.getElementById('cancel_rigger')?.value || '';
         const cancelRig2 = document.getElementById('cancel_rigger2')?.value || '';
 
+        const curUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        const curRole = String(curUser.role || '').toUpperCase().trim();
+        const editGlVal = document.getElementById('edit_gl')?.value || '';
+
         let jobs = getOrders();
         let idx = jobs.findIndex(j => j.no_wo === pendingCancelWo);
         if (idx !== -1) {
+            if (String(jobs[idx].status || '').toUpperCase().trim() === 'COMPLETED') {
+                pendingCancelWo = null;
+                document.getElementById('cancelPromptModal')?.classList.add('hidden');
+                return showToast('Job yang sudah COMPLETED tidak dapat dibatalkan.', 'error');
+            }
             jobs[idx].status = 'CANCELED';
             if (cancelUnit) jobs[idx].unit = cancelUnit;
             if (cancelOp) jobs[idx].operator = cancelOp;
             if (cancelRig) jobs[idx].rigger = cancelRig;
             if (cancelRig2) jobs[idx].rigger2 = cancelRig2;
+            if (!jobs[idx].gl) {
+                if (editGlVal) jobs[idx].gl = editGlVal;
+                else if (curRole === 'GL' && curUser.nama_lengkap) jobs[idx].gl = curUser.nama_lengkap;
+            }
 
             jobs[idx].alasan_telat = (jobs[idx].alasan_telat ? jobs[idx].alasan_telat + ' | ' : '') + 'Batal: ' + reason;
             saveOrders(jobs);
@@ -707,6 +720,9 @@
 
             showToast('Job ' + pendingCancelWo + ' berhasil dibatalkan');
             document.getElementById('cancelPromptModal').classList.add('hidden');
+            const editModal = document.getElementById('editJobModal');
+            if (editModal) editModal.classList.add('hidden');
+            if (typeof updateNotificationBadge === 'function') updateNotificationBadge();
             renderApp(true);
         }
         pendingCancelWo = null;
