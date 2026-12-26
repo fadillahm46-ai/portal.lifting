@@ -1,7 +1,7 @@
     function isAnyModalOpen() {
         const modalIds = [
             'mpActionModal', 'kendalaModal', 'cancelPromptModal', 'pickupPromptModal',
-            'editJobModal', 'detailJobModal', 'unitStatusModal', 'uploadBerkasModal',
+            'editJobModal', 'detailJobModal', 'adminStatusModal', 'unitStatusModal', 'uploadBerkasModal',
             'assignedJobModal', 'dayJobsModal', 'globalConfirmModal', 
             'resetPwdModal', 'profileBiodataModal', 'profileSettingsModal', 
             'createUserModal', 'imageViewerModal', 'successModal', 'p2hRejectModal', 'p2hDetailModal'

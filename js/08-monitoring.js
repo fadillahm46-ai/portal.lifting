@@ -72,12 +72,183 @@
         if (btnEl) btnEl.setAttribute('aria-expanded', next ? 'true' : 'false');
     }
 
+    function computeInitialOrderStatus(job) {
+        if (!job) return 'SCHEDULED';
+        const cat = String(job.kategori || '').trim();
+        const tgl = String(job.tgl_pelaksanaan || '').trim();
+        const jam = String(job.jam_pelaksanaan || '').trim();
+        if (!tgl) return 'SCHEDULED';
+
+        const createdDate = job.timestamp ? new Date(job.timestamp) : new Date();
+        const refNow = isNaN(createdDate.getTime()) ? new Date() : createdDate;
+
+        if (cat === 'Big Crane') {
+            const reqDate = new Date(`${tgl}T00:00:00`);
+            const refDay = new Date(refNow.getTime());
+            refDay.setHours(0, 0, 0, 0);
+            const diffDays = (reqDate - refDay) / (1000 * 60 * 60 * 24);
+            return diffDays < 3 ? 'UNSCHEDULED' : 'SCHEDULED';
+        }
+        if (cat === 'Crane Truck' && jam) {
+            const reqTime = new Date(`${tgl}T${jam}:00`);
+            if (!isNaN(reqTime.getTime())) {
+                const diffHours = (reqTime - refNow) / (1000 * 60 * 60);
+                return diffHours < 4 ? 'UNSCHEDULED' : 'SCHEDULED';
+            }
+        }
+        return 'SCHEDULED';
+    }
+
+    function openAdminStatusModal(wo) {
+        const curUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        if (String(curUser.role || '').toUpperCase().trim() !== 'ADMIN') {
+            return showToast('Fitur ubah status & reset job hanya untuk Admin.', 'error');
+        }
+        const job = getOrders().find(j => j.no_wo === wo);
+        if (!job) return showToast('Order tidak ditemukan.', 'error');
+
+        const safeWo = escapeHtml(job.no_wo);
+        const curStatus = String(job.status || '').toUpperCase().trim();
+        if (curStatus === 'SCHEDULED' || curStatus === 'UNSCHEDULED') {
+            return showToast('Job sudah berada pada status awal.', 'info');
+        }
+        const initialStatus = computeInitialOrderStatus(job);
+
+        const contentEl = document.getElementById('adminStatusContent');
+        if (!contentEl) return;
+
+        contentEl.innerHTML = `
+            <div class="space-y-3">
+                <div class="bg-cyan-50/70 border border-cyan-200 rounded-md p-2.5 text-[10px]">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-mono font-bold text-cyan-800">${safeWo}</span>
+                        <span class="bg-white border border-cyan-200 text-cyan-700 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase">${escapeHtml(job.kategori || '-')}</span>
+                    </div>
+                    <div class="text-slate-700 font-semibold mt-1 truncate uppercase">${escapeHtml(job.nama_pemohon || '-')}</div>
+                    <div class="text-slate-500 mt-0.5">Status saat ini: <strong class="text-slate-800">${escapeHtml(curStatus || '-')}</strong></div>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 rounded-md p-2.5 space-y-2">
+                    <div class="text-[10px] font-bold text-amber-900 flex items-center gap-1.5">
+                        <i class="fa-solid fa-rotate-left text-amber-600"></i>
+                        <span>Reset Job (Salah Plotting)</span>
+                    </div>
+                    <p class="text-[9px] text-amber-800 leading-snug">
+                        Mengembalikan job ke orderan awal berstatus <strong>${initialStatus}</strong> tanpa penugasan (GL, Unit, Operator, Rigger, dan waktu/kendala lapangan akan dikosongkan).
+                    </p>
+                    <button type="button" id="btnResetJobInitial" onclick="confirmResetJobToInitial('${safeWo}')" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 px-3 rounded-md text-[10px] shadow-xs cursor-pointer transition-colors flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>Reset Job ke Awal (&rarr; ${initialStatus})</span>
+                    </button>
+                </div>
+            </div>
+        `;
+        document.getElementById('adminStatusModal')?.classList.remove('hidden');
+    }
+
+    async function persistAdminOrderChange(orderObj) {
+        if (typeof SUPABASE_KEY === 'undefined' || !SUPABASE_KEY || SUPABASE_KEY.includes('PASTE_KUNCI')) return;
+        try {
+            const cleanRow = typeof sanitizeOrderForSupabase === 'function' ? sanitizeOrderForSupabase(orderObj) : orderObj;
+            if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+                await supabaseClient.from('orders').update(cleanRow).eq('no_wo', orderObj.no_wo);
+            } else {
+                await fetch(`${SUPABASE_URL}/rest/v1/orders?no_wo=eq.${encodeURIComponent(orderObj.no_wo)}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': `Bearer ${SUPABASE_KEY}`,
+                        'Prefer': 'return=minimal'
+                    },
+                    body: JSON.stringify(cleanRow)
+                });
+            }
+        } catch (err) {
+            console.warn('Gagal update status order ke Supabase:', err);
+        }
+    }
+
+    async function applyAdminQuickStatus(wo, newStatus) {
+        const curUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        if (String(curUser.role || '').toUpperCase().trim() !== 'ADMIN') {
+            return showToast('Fitur ubah status hanya untuk Admin.', 'error');
+        }
+        const allowed = ['SCHEDULED', 'UNSCHEDULED', 'OPEN', 'ON PROGRESS', 'PENDING', 'COMPLETED', 'CANCELED'];
+        const target = String(newStatus || '').toUpperCase().trim();
+        if (!allowed.includes(target)) return;
+
+        const jobs = getOrders();
+        const idx = jobs.findIndex(j => j.no_wo === wo);
+        if (idx === -1) return;
+
+        jobs[idx].status = target;
+        window.globalOrdersCache = jobs;
+        saveOrders(jobs);
+        await persistAdminOrderChange(jobs[idx]);
+
+        document.getElementById('adminStatusModal')?.classList.add('hidden');
+        showToast(`Status order ${wo} diubah menjadi ${target}.`, 'success');
+        if (typeof updateNotificationBadge === 'function') updateNotificationBadge();
+        renderApp(true);
+    }
+
+    function confirmResetJobToInitial(wo) {
+        const curUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        if (String(curUser.role || '').toUpperCase().trim() !== 'ADMIN') {
+            return showToast('Fitur reset job hanya untuk Admin.', 'error');
+        }
+        const job = getOrders().find(j => j.no_wo === wo);
+        if (!job) return;
+        const initialStatus = computeInitialOrderStatus(job);
+        const msg = `Reset order ${wo} kembali ke status awal (${initialStatus})? Semua penugasan (GL, Unit, Operator, Rigger) dan data progres lapangan akan dikosongkan.`;
+        if (typeof openCustomConfirm === 'function') {
+            openCustomConfirm('Reset Job?', msg, () => executeResetJobToInitial(wo));
+        } else if (confirm(msg)) {
+            executeResetJobToInitial(wo);
+        }
+    }
+
+    async function executeResetJobToInitial(wo) {
+        const curUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        if (String(curUser.role || '').toUpperCase().trim() !== 'ADMIN') {
+            return showToast('Fitur reset job hanya untuk Admin.', 'error');
+        }
+        const jobs = getOrders();
+        const idx = jobs.findIndex(j => j.no_wo === wo);
+        if (idx === -1) return;
+
+        const initialStatus = computeInitialOrderStatus(jobs[idx]);
+        jobs[idx].status = initialStatus;
+        jobs[idx].gl = '';
+        jobs[idx].unit = '';
+        jobs[idx].operator = '';
+        jobs[idx].rigger = '';
+        jobs[idx].rigger2 = '';
+        jobs[idx].jam_start_aktual = '';
+        jobs[idx].jam_end_aktual = '';
+        jobs[idx].durasi_aktual = '';
+        jobs[idx].final_inspeksi = '';
+        jobs[idx].alasan_telat = '';
+        jobs[idx].alasan_overtime = '';
+
+        window.globalOrdersCache = jobs;
+        saveOrders(jobs);
+        await persistAdminOrderChange(jobs[idx]);
+
+        document.getElementById('adminStatusModal')?.classList.add('hidden');
+        showToast(`Job ${wo} berhasil di-reset ke status awal (${initialStatus}) tanpa penugasan!`, 'success');
+        if (typeof updateNotificationBadge === 'function') updateNotificationBadge();
+        renderApp(true);
+    }
+
     function getMonitoringView(viewMode = 'all') {
         let currentUser = JSON.parse(localStorage.getItem('lifting_user'));
         let jobs = getOrders();
         const isRekapan = (viewMode === 'rekapan_rental' || viewMode === 'rekapan_bigcrane');
         const isRiwayat = (viewMode === 'riwayat_selesai');
         const showAktualCols = (isRiwayat || isRekapan);
+        const isAdminRole = String((currentUser && currentUser.role) || '').toUpperCase().trim() === 'ADMIN';
         
         if (currentUser.role === 'ADMIN' || currentUser.role === 'GL') {
             if (viewMode === 'all') {
@@ -245,14 +416,23 @@
                     </td>` : '';
 
                 const rigDisplay = [job.rigger, job.rigger2].map(r => String(r || '').trim()).filter(Boolean).join(' & ') || '-';
+                const safeWoRow = escapeHtml(job.no_wo);
+                const rowStatusUpper = String(job.status || '').toUpperCase().trim();
+                const canAdminResetStatus = isAdminRole && !['SCHEDULED', 'UNSCHEDULED'].includes(rowStatusUpper);
+                const mobileStatusBadgeHtml = canAdminResetStatus
+                    ? `<button type="button" onclick="openAdminStatusModal('${safeWoRow}')" title="Klik untuk Reset Job" class="${statusColor} border text-[7px] px-1 py-0.5 rounded-sm font-bold leading-none whitespace-nowrap inline-block cursor-pointer hover:brightness-95 active:scale-95 transition-all">${escapeHtml(job.status)}</button>`
+                    : `<span class="${statusColor} border text-[7px] px-1 py-0.5 rounded-sm font-bold leading-none whitespace-nowrap inline-block">${escapeHtml(job.status)}</span>`;
+                const desktopStatusBadgeHtml = canAdminResetStatus
+                    ? `<button type="button" onclick="openAdminStatusModal('${safeWoRow}')" title="Klik untuk Reset Job" class="${statusColor} border text-[9px] px-1.5 py-0.5 rounded-sm font-semibold whitespace-nowrap inline-flex items-center gap-1 cursor-pointer hover:brightness-95 active:scale-95 transition-all">${escapeHtml(job.status)}</button>`
+                    : `<span class="${statusColor} border text-[9px] px-1.5 py-0.5 rounded-sm font-semibold whitespace-nowrap inline-block">${escapeHtml(job.status)}</span>`;
                 return `
                 <tr class="hover:bg-slate-50 transition-colors">
                     ${!isRekapan ? `<td class="px-1 md:px-2 py-2 text-center align-top"><div class="flex items-center justify-center relative z-10">${btnAksiHtml}</div></td>` : ''}
-                    <td class="px-2 md:px-2.5 py-2 align-top relative z-10"><div class="cursor-pointer hover:underline leading-tight inline-block ${getWoColorClass(job, 'text-cyan-600 font-bold')} text-[9px] md:text-[10px]" onclick="viewJobDetail('${escapeHtml(job.no_wo)}')">${escapeHtml(job.no_wo)}</div><div class="text-[8px] md:text-[9px] text-slate-500 mb-1 leading-tight">${escapeHtml(formatLocalTimestamp(job.timestamp))}</div><div class="md:hidden"><span class="${statusColor} border text-[7px] px-1 py-0.5 rounded-sm font-bold leading-none whitespace-nowrap inline-block">${escapeHtml(job.status)}</span></div></td>
+                    <td class="px-2 md:px-2.5 py-2 align-top relative z-10"><div class="cursor-pointer hover:underline leading-tight inline-block ${getWoColorClass(job, 'text-cyan-600 font-bold')} text-[9px] md:text-[10px]" onclick="viewJobDetail('${safeWoRow}')">${safeWoRow}</div><div class="text-[8px] md:text-[9px] text-slate-500 mb-1 leading-tight">${escapeHtml(formatLocalTimestamp(job.timestamp))}</div><div class="md:hidden">${mobileStatusBadgeHtml}</div></td>
                     <td class="px-2 md:px-2.5 py-2 align-top"><div class="font-semibold text-slate-800 text-[9px] md:text-[10px] uppercase truncate max-w-[72px] sm:max-w-[95px] md:max-w-none w-full leading-tight" title="${escapeHtml(job.nama_pemohon)}">${escapeHtml(job.nama_pemohon)}</div><div class="text-[8px] md:text-[9px] text-slate-500 truncate max-w-[72px] sm:max-w-[95px] md:max-w-none w-full leading-tight uppercase" title="${escapeHtml([job.perusahaan, job.departemen, job.section].filter(Boolean).join(' - ') || '-')}">${escapeHtml([job.perusahaan, job.departemen, job.section].filter(Boolean).join(' - ') || '-')}</div></td>
                     <td class="px-2 md:px-2.5 py-2 align-top hidden md:table-cell"><div class="font-bold text-slate-700 text-[10px] whitespace-nowrap leading-tight">${escapeHtml(formatDisplayDate(job.tgl_pelaksanaan))}</div><div class="text-[9px] text-slate-500 truncate leading-tight" title="${escapeHtml(job.shift)} | Req: ${escapeHtml(job.jam_pelaksanaan || '-')} (${escapeHtml(job.durasi_request)})">${escapeHtml(job.shift)} | Req: ${escapeHtml(job.jam_pelaksanaan || '-')} (${escapeHtml(job.durasi_request)})</div></td>
                     <td class="px-2 md:px-2.5 py-2 align-top max-w-[120px] sm:max-w-[180px] md:max-w-none">${job.kategori !== 'Big Crane' ? `<div class="text-[9px] md:text-[10px] text-orange-600 font-semibold flex items-start gap-1 mb-0.5 leading-tight"><i class="fa-solid fa-location-dot mt-0.5 shrink-0"></i> <span class="truncate">${escapeHtml(job.lokasi_angkat || '-')} <i class="fa-solid fa-arrow-right text-[7px] mx-0.5 text-slate-400"></i> ${escapeHtml(job.lokasi_tujuan || '-')}</span></div>` : (job.lokasi_angkat ? `<div class="text-[9px] md:text-[10px] text-orange-600 font-semibold flex items-start gap-1 mb-0.5 leading-tight"><i class="fa-solid fa-location-dot mt-0.5 shrink-0"></i> <span class="truncate">${escapeHtml(job.lokasi_angkat)}</span></div>` : '')}<div class="text-[9px] text-emerald-700 flex items-start gap-1 min-w-0"><i class="fa-solid fa-flag-checkered mt-0.5 shrink-0"></i> <span class="leading-tight line-clamp-2 break-words min-w-0 flex-1" title="${escapeHtml(job.deskripsi)}">${escapeHtml(job.deskripsi)}</span></div></td>
-                    <td class="px-2 md:px-2.5 py-2 text-center align-top hidden md:table-cell"><span class="${statusColor} border text-[9px] px-1.5 py-0.5 rounded-sm font-semibold whitespace-nowrap inline-block">${escapeHtml(job.status)}</span></td>
+                    <td class="px-2 md:px-2.5 py-2 text-center align-top hidden md:table-cell">${desktopStatusBadgeHtml}</td>
                     <td class="px-2 md:px-2.5 py-2 text-[9px] align-top text-slate-600 leading-tight hidden md:table-cell"><div class="grid grid-cols-2 gap-x-2.5 gap-y-0.5 w-full"><div class="truncate" title="${escapeHtml(job.gl || '-')}"><span class="text-slate-400">Nama GL:</span> <span class="font-semibold text-slate-800">${escapeHtml(job.gl || '-')}</span></div><div class="truncate" title="${escapeHtml(job.operator || '-')}"><span class="text-slate-400">Opt:</span> <span class="font-semibold text-slate-800">${escapeHtml(job.operator || '-')}</span></div><div class="truncate" title="${escapeHtml(job.unit || '-')}"><span class="text-slate-400">Unit:</span> <span class="font-semibold text-slate-800">${escapeHtml(job.unit || '-')}</span></div><div class="truncate" title="${escapeHtml(rigDisplay)}"><span class="text-slate-400">Rig:</span> <span class="font-semibold text-slate-800">${escapeHtml(rigDisplay)}</span></div></div></td>
                     ${showAktualCols ? `<td class="px-2 md:px-2.5 py-2 text-[9px] align-top text-slate-600 font-mono tracking-tighter hidden md:table-cell whitespace-nowrap">${escapeHtml(job.jam_start_aktual || '--:--')} s/d ${escapeHtml(job.jam_end_aktual || '--:--')}</td>
                     <td class="px-2 md:px-2.5 py-2 text-center text-[10px] font-semibold text-slate-800 align-top hidden md:table-cell whitespace-nowrap">${job.durasi_aktual ? formatDurationHM(parseFloat(job.durasi_aktual) * 60) : '-'}</td>` : ''}

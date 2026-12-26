@@ -332,6 +332,16 @@
                 </div>
             </div>
 
+            <div id="adminStatusModal" onclick="if(event.target === this) this.classList.add('hidden')" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-[125] hidden p-3">
+                <div class="bg-white rounded-lg shadow-xl w-full max-w-xs overflow-hidden flex flex-col max-h-[90vh]">
+                    <div class="p-2.5 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0">
+                        <h3 class="font-bold text-slate-800 text-xs flex items-center gap-1.5"><i class="fa-solid fa-rotate-left text-rose-600"></i> Reset Job</h3>
+                        <button type="button" onclick="document.getElementById('adminStatusModal').classList.add('hidden'); event.stopPropagation();" class="text-slate-400 hover:text-red-500 cursor-pointer"><i class="fa-solid fa-times text-sm"></i></button>
+                    </div>
+                    <div class="p-3 overflow-y-auto hide-scrollbar" id="adminStatusContent"></div>
+                </div>
+            </div>
+
             <div id="mpActionModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-[120] hidden p-3">
                 <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm sm:max-w-md overflow-hidden flex flex-col max-h-[92vh]">
                     <div class="p-3 text-center border-b border-slate-100 shrink-0 relative bg-slate-50">
