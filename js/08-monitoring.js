@@ -57,6 +57,21 @@
         }
     }
 
+    window._futureJobsExpanded = window._futureJobsExpanded === true;
+
+    function toggleFutureJobsPanel(forceState) {
+        const next = typeof forceState === 'boolean' ? forceState : !window._futureJobsExpanded;
+        window._futureJobsExpanded = next;
+        const bodyEl = document.getElementById('futureJobsCollapseBody');
+        const lblEl = document.getElementById('futureJobsToggleLabel');
+        const chevEl = document.getElementById('futureJobsChevron');
+        const btnEl = document.getElementById('btnToggleFutureJobs');
+        if (bodyEl) bodyEl.classList.toggle('is-open', next);
+        if (lblEl) lblEl.textContent = next ? 'Sembunyikan' : 'Lihat selengkapnya';
+        if (chevEl) chevEl.classList.toggle('rotate-180', next);
+        if (btnEl) btnEl.setAttribute('aria-expanded', next ? 'true' : 'false');
+    }
+
     function getMonitoringView(viewMode = 'all') {
         let currentUser = JSON.parse(localStorage.getItem('lifting_user'));
         let jobs = getOrders();
@@ -175,15 +190,124 @@
 
             let pendingCount = jobs.filter(j => j.status === 'SCHEDULED' || j.status === 'UNSCHEDULED' || (j.status === 'PENDING' && (!j.gl || !j.operator || !j.rigger))).length;
 
+            // Pisahkan job dengan jadwal di atas tanggal hari ini khusus pada menu Data Order
+            const todayDateStr = typeof getShiftDateString === 'function' ? getShiftDateString() : new Date().toISOString().substring(0, 10);
+            const futureJobs = (viewMode === 'all') ? jobs.filter(j => { const sd = getOrderScheduleDate(j); return !!(sd && sd > todayDateStr); }) : [];
+            const mainJobs = (viewMode === 'all') ? jobs.filter(j => { const sd = getOrderScheduleDate(j); return !(sd && sd > todayDateStr); }) : jobs;
+            const futurePendingCount = futureJobs.filter(j => j.status === 'SCHEDULED' || j.status === 'UNSCHEDULED' || (j.status === 'PENDING' && (!j.gl || !j.operator || !j.rigger))).length;
+            const autoExpandFuture = futureJobs.length > 0 && ((tglMulai && tglMulai > todayDateStr) || (!!orderSearchQuery && mainJobs.length === 0));
+            const isFutureOpen = !!(window._futureJobsExpanded || autoExpandFuture);
+
             // Kalkulasi Paginasi Fleksibel (25, 50, 100, 250, 500, Semua)
-            const totalJobsCount = jobs.length;
+            const totalJobsCount = mainJobs.length;
             const effectivePerPage = (ORDERS_PER_PAGE === 'ALL') ? (totalJobsCount || 1) : (Number(ORDERS_PER_PAGE) || 50);
             const totalPages = Math.ceil(totalJobsCount / effectivePerPage) || 1;
             if (currentOrderPage > totalPages) currentOrderPage = totalPages;
             if (currentOrderPage < 1) currentOrderPage = 1;
             const startIndex = (currentOrderPage - 1) * effectivePerPage;
             const endIndex = Math.min(startIndex + effectivePerPage, totalJobsCount);
-            const displayedJobs = (ORDERS_PER_PAGE === 'ALL' || totalJobsCount <= effectivePerPage) ? jobs : jobs.slice(startIndex, endIndex);
+            const displayedJobs = (ORDERS_PER_PAGE === 'ALL' || totalJobsCount <= effectivePerPage) ? mainJobs : mainJobs.slice(startIndex, endIndex);
+
+            const buildOrderRowHtml = (job) => {
+                let statusColor = job.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
+                                  (job.status === 'ON PROGRESS' ? 'bg-blue-100 text-blue-700 border-blue-200' :
+                                  (job.status === 'OPEN' ? 'bg-[#dce6f2] text-[#3b5975] border-[#b4c7dc]' :
+                                  (job.status === 'PENDING' ? 'bg-orange-100 text-orange-700 border-orange-200' :
+                                  (job.status === 'CANCELED' ? 'bg-red-100 text-red-700 border-red-200' : 'bg-slate-100 text-slate-700 border-slate-200'))));
+
+                let isNeedValidation = (job.status === 'SCHEDULED' || job.status === 'UNSCHEDULED' || (job.status === 'PENDING' && !job.gl));
+
+                let btnAksiHtml = isNeedValidation
+                    ? `<button onclick="openAdminEditJob('${job.no_wo}')" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[10px] px-2 py-1 rounded-sm shadow-sm w-full md:w-auto flex justify-center items-center gap-1 font-bold cursor-pointer" title="Validasi Job"><i class="fa-solid fa-clipboard-check"></i> <span class="hidden md:inline">Validasi</span></button>`
+                    : `<button onclick="openAdminEditJob('${job.no_wo}')" class="bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 text-[10px] px-2 py-1 rounded-sm shadow-sm w-full md:w-auto flex justify-center items-center gap-1 font-bold cursor-pointer" title="Edit Job"><i class="fa-solid fa-pen"></i> <span class="hidden md:inline">Edit</span></button>`;
+
+                let kendalaHtml = '';
+                if(job.final_inspeksi) kendalaHtml += `<div class="text-[9px] bg-green-50 text-green-700 border border-green-200 rounded-sm px-1 py-0.5 mb-0.5 w-full"><i class="fa-solid fa-check-circle mr-0.5"></i>Insp: ${escapeHtml(job.final_inspeksi)}</div>`;
+                if(job.alasan_telat) kendalaHtml += `<div class="text-[9px] bg-red-50 text-red-600 border border-red-200 rounded-sm px-1 py-0.5 mb-0.5 whitespace-normal leading-tight w-full"><i class="fa-solid fa-circle-exclamation mr-0.5"></i>${escapeHtml(job.alasan_telat)}</div>`;
+                if(job.alasan_overtime) kendalaHtml += `<div class="text-[9px] bg-red-50 text-red-600 border border-red-200 rounded-sm px-1 py-0.5 mb-0.5 whitespace-normal leading-tight w-full"><i class="fa-solid fa-circle-exclamation mr-0.5"></i>${escapeHtml(job.alasan_overtime)}</div>`;
+                if(!job.final_inspeksi && !job.alasan_telat && !job.alasan_overtime) kendalaHtml = '<span class="text-slate-400">-</span>';
+
+                const berkasInfo = getJobBerkasByMode(job, viewMode);
+                const pdfViewUrl = getDrivePdfViewUrl(berkasInfo.url);
+                const hasBerkasPdf = !!pdfViewUrl;
+                const berkasCellHtml = isRekapan ? `
+                    <td class="px-2 md:px-2.5 py-2 text-center align-top">
+                        <div class="flex items-center justify-center gap-1">
+                            <button type="button" onclick="openUploadBerkasModal('${escapeHtml(job.no_wo)}', '${viewMode}')" class="${hasBerkasPdf ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300' : 'bg-red-50 hover:bg-red-100 text-red-600 border-red-300'} border text-[9px] md:text-[10px] px-2 py-1 rounded-sm shadow-xs inline-flex items-center gap-1 font-bold cursor-pointer whitespace-nowrap transition-colors" title="${hasBerkasPdf ? 'Berkas PDF sudah ter-upload (Klik untuk lihat / ganti)' : 'Belum upload berkas PDF (Klik untuk upload)'}">
+                                <i class="fa-solid ${hasBerkasPdf ? 'fa-file-circle-check text-emerald-600' : 'fa-file-pdf text-red-500'}"></i>
+                                <span>${hasBerkasPdf ? 'Sudah' : 'Belum'}</span>
+                            </button>
+                            ${hasBerkasPdf ? `
+                            <a href="${escapeHtml(pdfViewUrl)}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] px-1.5 py-1 rounded-sm shadow-xs inline-flex items-center justify-center transition-colors" title="Buka PDF di Google Drive">
+                                <i class="fa-solid fa-up-right-from-square"></i>
+                            </a>` : ''}
+                        </div>
+                    </td>` : '';
+
+                const rigDisplay = [job.rigger, job.rigger2].map(r => String(r || '').trim()).filter(Boolean).join(' & ') || '-';
+                return `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    ${!isRekapan ? `<td class="px-1 md:px-2 py-2 text-center align-top"><div class="flex items-center justify-center relative z-10">${btnAksiHtml}</div></td>` : ''}
+                    <td class="px-2 md:px-2.5 py-2 align-top relative z-10"><div class="cursor-pointer hover:underline leading-tight inline-block ${getWoColorClass(job, 'text-cyan-600 font-bold')} text-[9px] md:text-[10px]" onclick="viewJobDetail('${escapeHtml(job.no_wo)}')">${escapeHtml(job.no_wo)}</div><div class="text-[8px] md:text-[9px] text-slate-500 mb-1 leading-tight">${escapeHtml(formatLocalTimestamp(job.timestamp))}</div><div class="md:hidden"><span class="${statusColor} border text-[7px] px-1 py-0.5 rounded-sm font-bold leading-none whitespace-nowrap inline-block">${escapeHtml(job.status)}</span></div></td>
+                    <td class="px-2 md:px-2.5 py-2 align-top"><div class="font-semibold text-slate-800 text-[9px] md:text-[10px] uppercase truncate max-w-[72px] sm:max-w-[95px] md:max-w-none w-full leading-tight" title="${escapeHtml(job.nama_pemohon)}">${escapeHtml(job.nama_pemohon)}</div><div class="text-[8px] md:text-[9px] text-slate-500 truncate max-w-[72px] sm:max-w-[95px] md:max-w-none w-full leading-tight uppercase" title="${escapeHtml([job.perusahaan, job.departemen, job.section].filter(Boolean).join(' - ') || '-')}">${escapeHtml([job.perusahaan, job.departemen, job.section].filter(Boolean).join(' - ') || '-')}</div></td>
+                    <td class="px-2 md:px-2.5 py-2 align-top hidden md:table-cell"><div class="font-bold text-slate-700 text-[10px] whitespace-nowrap leading-tight">${escapeHtml(formatDisplayDate(job.tgl_pelaksanaan))}</div><div class="text-[9px] text-slate-500 truncate leading-tight" title="${escapeHtml(job.shift)} | Req: ${escapeHtml(job.jam_pelaksanaan || '-')} (${escapeHtml(job.durasi_request)})">${escapeHtml(job.shift)} | Req: ${escapeHtml(job.jam_pelaksanaan || '-')} (${escapeHtml(job.durasi_request)})</div></td>
+                    <td class="px-2 md:px-2.5 py-2 align-top max-w-[120px] sm:max-w-[180px] md:max-w-none">${job.kategori !== 'Big Crane' ? `<div class="text-[9px] md:text-[10px] text-orange-600 font-semibold flex items-start gap-1 mb-0.5 leading-tight"><i class="fa-solid fa-location-dot mt-0.5 shrink-0"></i> <span class="truncate">${escapeHtml(job.lokasi_angkat || '-')} <i class="fa-solid fa-arrow-right text-[7px] mx-0.5 text-slate-400"></i> ${escapeHtml(job.lokasi_tujuan || '-')}</span></div>` : (job.lokasi_angkat ? `<div class="text-[9px] md:text-[10px] text-orange-600 font-semibold flex items-start gap-1 mb-0.5 leading-tight"><i class="fa-solid fa-location-dot mt-0.5 shrink-0"></i> <span class="truncate">${escapeHtml(job.lokasi_angkat)}</span></div>` : '')}<div class="text-[9px] text-emerald-700 flex items-start gap-1 min-w-0"><i class="fa-solid fa-flag-checkered mt-0.5 shrink-0"></i> <span class="leading-tight line-clamp-2 break-words min-w-0 flex-1" title="${escapeHtml(job.deskripsi)}">${escapeHtml(job.deskripsi)}</span></div></td>
+                    <td class="px-2 md:px-2.5 py-2 text-center align-top hidden md:table-cell"><span class="${statusColor} border text-[9px] px-1.5 py-0.5 rounded-sm font-semibold whitespace-nowrap inline-block">${escapeHtml(job.status)}</span></td>
+                    <td class="px-2 md:px-2.5 py-2 text-[9px] align-top text-slate-600 leading-tight hidden md:table-cell"><div class="grid grid-cols-2 gap-x-2.5 gap-y-0.5 w-full"><div class="truncate" title="${escapeHtml(job.gl || '-')}"><span class="text-slate-400">Nama GL:</span> <span class="font-semibold text-slate-800">${escapeHtml(job.gl || '-')}</span></div><div class="truncate" title="${escapeHtml(job.operator || '-')}"><span class="text-slate-400">Opt:</span> <span class="font-semibold text-slate-800">${escapeHtml(job.operator || '-')}</span></div><div class="truncate" title="${escapeHtml(job.unit || '-')}"><span class="text-slate-400">Unit:</span> <span class="font-semibold text-slate-800">${escapeHtml(job.unit || '-')}</span></div><div class="truncate" title="${escapeHtml(rigDisplay)}"><span class="text-slate-400">Rig:</span> <span class="font-semibold text-slate-800">${escapeHtml(rigDisplay)}</span></div></div></td>
+                    ${showAktualCols ? `<td class="px-2 md:px-2.5 py-2 text-[9px] align-top text-slate-600 font-mono tracking-tighter hidden md:table-cell whitespace-nowrap">${escapeHtml(job.jam_start_aktual || '--:--')} s/d ${escapeHtml(job.jam_end_aktual || '--:--')}</td>
+                    <td class="px-2 md:px-2.5 py-2 text-center text-[10px] font-semibold text-slate-800 align-top hidden md:table-cell whitespace-nowrap">${job.durasi_aktual ? formatDurationHM(parseFloat(job.durasi_aktual) * 60) : '-'}</td>` : ''}
+                    <td class="px-2 md:px-2.5 py-2 align-top hidden md:table-cell"><div class="flex flex-col">${kendalaHtml}</div></td>
+                    ${berkasCellHtml}
+                </tr>`;
+            };
+
+            const futureJobsSectionHtml = (viewMode === 'all') ? `
+                <div id="futureJobsBar" class="bg-amber-50/80 border-b border-amber-200 px-3 py-1.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 shrink-0 select-none">
+                    <div class="inline-flex items-center flex-wrap justify-center gap-1.5 text-[10px] sm:text-[11px] font-bold text-amber-900">
+                        <span class="inline-flex items-center gap-1.5">
+                            <i class="fa-regular fa-calendar-plus text-amber-600"></i>
+                            <span>Job di atas tanggal hari ini</span>
+                        </span>
+                        <span class="bg-amber-200/80 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full text-[9px] font-black">${futureJobs.length} Job</span>
+                        ${futurePendingCount > 0 ? `<span class="bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded-full text-[9px] font-bold">Validasi: ${futurePendingCount}</span>` : ''}
+                    </div>
+                    ${futureJobs.length > 0 ? `
+                    <button type="button" id="btnToggleFutureJobs" onclick="toggleFutureJobsPanel()" aria-expanded="${isFutureOpen ? 'true' : 'false'}" class="inline-flex items-center gap-1 text-[10px] font-bold text-cyan-700 hover:text-cyan-900 hover:underline focus:outline-none cursor-pointer transition-colors whitespace-nowrap">
+                        <span id="futureJobsToggleLabel">${isFutureOpen ? 'Sembunyikan' : 'Lihat selengkapnya'}</span>
+                        <i id="futureJobsChevron" class="fa-solid fa-chevron-down text-[9px] transition-transform duration-300 ${isFutureOpen ? 'rotate-180' : ''}"></i>
+                    </button>` : `
+                    <span class="text-[9px] text-amber-700/80 font-medium">Belum ada jadwal di atas tanggal hari ini</span>`}
+                </div>
+                ${futureJobs.length > 0 ? `
+                <div id="futureJobsCollapseBody" class="future-jobs-collapse ${isFutureOpen ? 'is-open' : ''} border-b border-amber-200 bg-amber-50/20 shrink-0">
+                    <div class="future-jobs-collapse-inner">
+                        <div class="overflow-x-auto max-h-[42vh] overflow-y-auto">
+                            <table class="w-full md:table-fixed md:min-w-[1120px] text-left border-collapse">
+                                <thead class="bg-amber-100/80 text-amber-900 text-[10px] border-b border-amber-200 uppercase sticky top-0 z-10">
+                                    <tr>
+                                        <th class="px-1 md:px-2 py-1.5 text-center font-semibold w-10 md:w-[82px]">Aksi</th>
+                                        <th class="px-2 md:px-2.5 py-1.5 font-semibold w-24 md:w-[128px]">No LIFT & Waktu</th>
+                                        <th class="px-2 md:px-2.5 py-1.5 font-semibold w-20 md:w-[148px]">Pemohon</th>
+                                        <th class="px-2 md:px-2.5 py-1.5 font-semibold hidden md:table-cell md:w-[142px]">Jadwal</th>
+                                        <th class="px-2 md:px-2.5 py-1.5 font-semibold w-1/3 md:w-auto">Lokasi / Tugas</th>
+                                        <th class="px-2 md:px-2.5 py-1.5 text-center font-semibold hidden md:table-cell md:w-[104px]">Status</th>
+                                        <th class="px-2 md:px-2.5 py-1.5 font-semibold hidden md:table-cell md:w-[235px]">Penugasan</th>
+                                        <th class="px-2 md:px-2.5 py-1.5 font-semibold hidden md:table-cell md:w-[125px]">Kendala</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-amber-100 bg-white text-[11px]">
+                                    ${futureJobs.map(buildOrderRowHtml).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="py-1.5 px-3 bg-amber-50/70 border-t border-amber-200/70 flex justify-center">
+                            <button type="button" onclick="toggleFutureJobsPanel(false)" class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer">
+                                <i class="fa-solid fa-chevron-up text-[9px]"></i> Sembunyikan
+                            </button>
+                        </div>
+                    </div>
+                </div>` : ''}
+            ` : '';
 
             // Daftar unit armada master
             const m = getMasterData();
@@ -386,6 +510,8 @@
                     </div>` : ''}
                 </div>
 
+                ${futureJobsSectionHtml}
+
                 <!-- Table Container: Sticky thead menempel di atas saat di-scroll di HP maupun desktop -->
                 <div id="monitoringTableContainer" class="overflow-x-clip md:overflow-x-auto w-full relative z-0 md:flex-1 md:overflow-y-auto border-t border-slate-100">
                     <table class="w-full md:table-fixed ${showAktualCols ? 'md:min-w-[1320px]' : 'md:min-w-[1120px]'} text-left border-collapse">
@@ -405,58 +531,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 text-[11px]">
-                            ${displayedJobs.map(job => {
-                                let statusColor = job.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
-                                                  (job.status === 'ON PROGRESS' ? 'bg-blue-100 text-blue-700 border-blue-200' :
-                                                  (job.status === 'OPEN' ? 'bg-[#dce6f2] text-[#3b5975] border-[#b4c7dc]' :
-                                                  (job.status === 'PENDING' ? 'bg-orange-100 text-orange-700 border-orange-200' :
-                                                  (job.status === 'CANCELED' ? 'bg-red-100 text-red-700 border-red-200' : 'bg-slate-100 text-slate-700 border-slate-200'))));
-                                
-                                let isNeedValidation = (job.status === 'SCHEDULED' || job.status === 'UNSCHEDULED' || (job.status === 'PENDING' && !job.gl));
-                                
-                                let btnAksiHtml = isNeedValidation 
-                                    ? `<button onclick="openAdminEditJob('${job.no_wo}')" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[10px] px-2 py-1 rounded-sm shadow-sm w-full md:w-auto flex justify-center items-center gap-1 font-bold cursor-pointer" title="Validasi Job"><i class="fa-solid fa-clipboard-check"></i> <span class="hidden md:inline">Validasi</span></button>`
-                                    : `<button onclick="openAdminEditJob('${job.no_wo}')" class="bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 text-[10px] px-2 py-1 rounded-sm shadow-sm w-full md:w-auto flex justify-center items-center gap-1 font-bold cursor-pointer" title="Edit Job"><i class="fa-solid fa-pen"></i> <span class="hidden md:inline">Edit</span></button>`;
-
-                                let kendalaHtml = '';
-                                if(job.final_inspeksi) kendalaHtml += `<div class="text-[9px] bg-green-50 text-green-700 border border-green-200 rounded-sm px-1 py-0.5 mb-0.5 w-full"><i class="fa-solid fa-check-circle mr-0.5"></i>Insp: ${escapeHtml(job.final_inspeksi)}</div>`;
-                                if(job.alasan_telat) kendalaHtml += `<div class="text-[9px] bg-red-50 text-red-600 border border-red-200 rounded-sm px-1 py-0.5 mb-0.5 whitespace-normal leading-tight w-full"><i class="fa-solid fa-circle-exclamation mr-0.5"></i>${escapeHtml(job.alasan_telat)}</div>`;
-                                if(job.alasan_overtime) kendalaHtml += `<div class="text-[9px] bg-red-50 text-red-600 border border-red-200 rounded-sm px-1 py-0.5 mb-0.5 whitespace-normal leading-tight w-full"><i class="fa-solid fa-circle-exclamation mr-0.5"></i>${escapeHtml(job.alasan_overtime)}</div>`;
-                                if(!job.final_inspeksi && !job.alasan_telat && !job.alasan_overtime) kendalaHtml = '<span class="text-slate-400">-</span>';
-
-                                const berkasInfo = getJobBerkasByMode(job, viewMode);
-                                const pdfViewUrl = getDrivePdfViewUrl(berkasInfo.url);
-                                const hasBerkasPdf = !!pdfViewUrl;
-                                const berkasCellHtml = isRekapan ? `
-                                    <td class="px-2 md:px-2.5 py-2 text-center align-top">
-                                        <div class="flex items-center justify-center gap-1">
-                                            <button type="button" onclick="openUploadBerkasModal('${escapeHtml(job.no_wo)}', '${viewMode}')" class="${hasBerkasPdf ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300' : 'bg-red-50 hover:bg-red-100 text-red-600 border-red-300'} border text-[9px] md:text-[10px] px-2 py-1 rounded-sm shadow-xs inline-flex items-center gap-1 font-bold cursor-pointer whitespace-nowrap transition-colors" title="${hasBerkasPdf ? 'Berkas PDF sudah ter-upload (Klik untuk lihat / ganti)' : 'Belum upload berkas PDF (Klik untuk upload)'}">
-                                                <i class="fa-solid ${hasBerkasPdf ? 'fa-file-circle-check text-emerald-600' : 'fa-file-pdf text-red-500'}"></i>
-                                                <span>${hasBerkasPdf ? 'Sudah' : 'Belum'}</span>
-                                            </button>
-                                            ${hasBerkasPdf ? `
-                                            <a href="${escapeHtml(pdfViewUrl)}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] px-1.5 py-1 rounded-sm shadow-xs inline-flex items-center justify-center transition-colors" title="Buka PDF di Google Drive">
-                                                <i class="fa-solid fa-up-right-from-square"></i>
-                                            </a>` : ''}
-                                        </div>
-                                    </td>` : '';
-
-                                const rigDisplay = [job.rigger, job.rigger2].map(r => String(r || '').trim()).filter(Boolean).join(' & ') || '-';
-                                return `
-                                <tr class="hover:bg-slate-50 transition-colors">
-                                    ${!isRekapan ? `<td class="px-1 md:px-2 py-2 text-center align-top"><div class="flex items-center justify-center relative z-10">${btnAksiHtml}</div></td>` : ''}
-                                    <td class="px-2 md:px-2.5 py-2 align-top relative z-10"><div class="cursor-pointer hover:underline leading-tight inline-block ${getWoColorClass(job, 'text-cyan-600 font-bold')} text-[9px] md:text-[10px]" onclick="viewJobDetail('${escapeHtml(job.no_wo)}')">${escapeHtml(job.no_wo)}</div><div class="text-[8px] md:text-[9px] text-slate-500 mb-1 leading-tight">${escapeHtml(formatLocalTimestamp(job.timestamp))}</div><div class="md:hidden"><span class="${statusColor} border text-[7px] px-1 py-0.5 rounded-sm font-bold leading-none whitespace-nowrap inline-block">${escapeHtml(job.status)}</span></div></td>
-                                    <td class="px-2 md:px-2.5 py-2 align-top"><div class="font-semibold text-slate-800 text-[9px] md:text-[10px] uppercase truncate max-w-[72px] sm:max-w-[95px] md:max-w-none w-full leading-tight" title="${escapeHtml(job.nama_pemohon)}">${escapeHtml(job.nama_pemohon)}</div><div class="text-[8px] md:text-[9px] text-slate-500 truncate max-w-[72px] sm:max-w-[95px] md:max-w-none w-full leading-tight uppercase" title="${escapeHtml([job.perusahaan, job.departemen, job.section].filter(Boolean).join(' - ') || '-')}">${escapeHtml([job.perusahaan, job.departemen, job.section].filter(Boolean).join(' - ') || '-')}</div></td>
-                                    <td class="px-2 md:px-2.5 py-2 align-top hidden md:table-cell"><div class="font-bold text-slate-700 text-[10px] whitespace-nowrap leading-tight">${escapeHtml(formatDisplayDate(job.tgl_pelaksanaan))}</div><div class="text-[9px] text-slate-500 truncate leading-tight" title="${escapeHtml(job.shift)} | Req: ${escapeHtml(job.jam_pelaksanaan || '-')} (${escapeHtml(job.durasi_request)})">${escapeHtml(job.shift)} | Req: ${escapeHtml(job.jam_pelaksanaan || '-')} (${escapeHtml(job.durasi_request)})</div></td>
-                                    <td class="px-2 md:px-2.5 py-2 align-top max-w-[120px] sm:max-w-[180px] md:max-w-none">${job.kategori !== 'Big Crane' ? `<div class="text-[9px] md:text-[10px] text-orange-600 font-semibold flex items-start gap-1 mb-0.5 leading-tight"><i class="fa-solid fa-location-dot mt-0.5 shrink-0"></i> <span class="truncate">${escapeHtml(job.lokasi_angkat || '-')} <i class="fa-solid fa-arrow-right text-[7px] mx-0.5 text-slate-400"></i> ${escapeHtml(job.lokasi_tujuan || '-')}</span></div>` : (job.lokasi_angkat ? `<div class="text-[9px] md:text-[10px] text-orange-600 font-semibold flex items-start gap-1 mb-0.5 leading-tight"><i class="fa-solid fa-location-dot mt-0.5 shrink-0"></i> <span class="truncate">${escapeHtml(job.lokasi_angkat)}</span></div>` : '')}<div class="text-[9px] text-emerald-700 flex items-start gap-1 min-w-0"><i class="fa-solid fa-flag-checkered mt-0.5 shrink-0"></i> <span class="leading-tight line-clamp-2 break-words min-w-0 flex-1" title="${escapeHtml(job.deskripsi)}">${escapeHtml(job.deskripsi)}</span></div></td>
-                                    <td class="px-2 md:px-2.5 py-2 text-center align-top hidden md:table-cell"><span class="${statusColor} border text-[9px] px-1.5 py-0.5 rounded-sm font-semibold whitespace-nowrap inline-block">${escapeHtml(job.status)}</span></td>
-                                    <td class="px-2 md:px-2.5 py-2 text-[9px] align-top text-slate-600 leading-tight hidden md:table-cell"><div class="grid grid-cols-2 gap-x-2.5 gap-y-0.5 w-full"><div class="truncate" title="${escapeHtml(job.gl || '-')}"><span class="text-slate-400">Nama GL:</span> <span class="font-semibold text-slate-800">${escapeHtml(job.gl || '-')}</span></div><div class="truncate" title="${escapeHtml(job.operator || '-')}"><span class="text-slate-400">Opt:</span> <span class="font-semibold text-slate-800">${escapeHtml(job.operator || '-')}</span></div><div class="truncate" title="${escapeHtml(job.unit || '-')}"><span class="text-slate-400">Unit:</span> <span class="font-semibold text-slate-800">${escapeHtml(job.unit || '-')}</span></div><div class="truncate" title="${escapeHtml(rigDisplay)}"><span class="text-slate-400">Rig:</span> <span class="font-semibold text-slate-800">${escapeHtml(rigDisplay)}</span></div></div></td>
-                                    ${showAktualCols ? `<td class="px-2 md:px-2.5 py-2 text-[9px] align-top text-slate-600 font-mono tracking-tighter hidden md:table-cell whitespace-nowrap">${escapeHtml(job.jam_start_aktual || '--:--')} s/d ${escapeHtml(job.jam_end_aktual || '--:--')}</td>
-                                    <td class="px-2 md:px-2.5 py-2 text-center text-[10px] font-semibold text-slate-800 align-top hidden md:table-cell whitespace-nowrap">${job.durasi_aktual ? formatDurationHM(parseFloat(job.durasi_aktual) * 60) : '-'}</td>` : ''}
-                                    <td class="px-2 md:px-2.5 py-2 align-top hidden md:table-cell"><div class="flex flex-col">${kendalaHtml}</div></td>
-                                    ${berkasCellHtml}
-                                </tr>`;
-                            }).join('')}
+                            ${displayedJobs.map(buildOrderRowHtml).join('')}
                         </tbody>
                     </table>
                 </div>
