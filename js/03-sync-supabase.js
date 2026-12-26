@@ -4,7 +4,7 @@
             'editJobModal', 'detailJobModal', 'adminStatusModal', 'unitStatusModal', 'uploadBerkasModal',
             'assignedJobModal', 'dayJobsModal', 'globalConfirmModal', 
             'resetPwdModal', 'profileBiodataModal', 'profileSettingsModal', 
-            'createUserModal', 'imageViewerModal', 'successModal', 'p2hRejectModal', 'p2hDetailModal'
+            'createUserModal', 'editUserModal', 'imageViewerModal', 'successModal', 'p2hRejectModal', 'p2hDetailModal'
         ];
         for (let i = 0; i < modalIds.length; i++) {
             const el = document.getElementById(modalIds[i]);

@@ -85,9 +85,10 @@
                                 <td class="px-2 py-2 text-center"><span class="${u.status_akun === 'ACTIVE' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-red-50 text-red-600 border-red-200'} border px-1.5 py-0.5 rounded text-[9px] font-bold">${escapeHtml(u.status_akun)}</span></td>
                                 <td class="px-2 py-2 text-center">
                                     <div class="flex items-center justify-center gap-1">
-                                        <button onclick="openResetPasswordModal('${escapeHtml(u.nrp)}')" class="bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 px-1.5 py-0.5 rounded text-[9px] font-semibold" title="Reset Sandi"><i class="fa-solid fa-key"></i></button>
-                                        <button onclick="toggleUserStatus('${escapeHtml(u.nrp)}')" class="bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded text-[9px] font-semibold" title="Ubah Status Aktif"><i class="fa-solid fa-power-off"></i></button>
-                                        <button onclick="deleteUserAccount('${escapeHtml(u.nrp)}')" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-1.5 py-0.5 rounded text-[9px] font-semibold" title="Hapus User"><i class="fa-solid fa-trash"></i></button>
+                                        <button type="button" onclick="openEditUserModal('${escapeHtml(u.nrp)}')" class="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded text-[9px] font-semibold cursor-pointer" title="Edit Akun"><i class="fa-solid fa-pen-to-square"></i></button>
+                                        <button onclick="openResetPasswordModal('${escapeHtml(u.nrp)}')" class="bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 px-1.5 py-0.5 rounded text-[9px] font-semibold cursor-pointer" title="Reset Sandi"><i class="fa-solid fa-key"></i></button>
+                                        <button onclick="toggleUserStatus('${escapeHtml(u.nrp)}')" class="bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded text-[9px] font-semibold cursor-pointer" title="Ubah Status Aktif"><i class="fa-solid fa-power-off"></i></button>
+                                        <button onclick="deleteUserAccount('${escapeHtml(u.nrp)}')" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-1.5 py-0.5 rounded text-[9px] font-semibold cursor-pointer" title="Hapus User"><i class="fa-solid fa-trash"></i></button>
                                     </div>
                                 </td>
                             </tr>`).join('');
@@ -712,5 +713,178 @@
         showToast(`Akun ${newUser.nama_lengkap} (${newUser.jabatan}) berhasil ditambahkan!`, 'success');
         document.getElementById('createUserModal').classList.add('hidden');
         renderApp(true);
+    }
+
+    function openEditUserModal(nrp) {
+        const curUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        if (String(curUser.role || '').toUpperCase().trim() !== 'ADMIN') {
+            return showToast('Hanya Admin yang dapat mengedit akun pengguna.', 'error');
+        }
+        const targetNrp = String(nrp || '').toUpperCase().trim();
+        const u = (getUsers() || []).find(item => String(item.nrp || '').toUpperCase().trim() === targetNrp);
+        if (!u) return showToast('Data akun tidak ditemukan.', 'error');
+
+        const m = getMasterData();
+        document.getElementById('editAccOrigNrp').value = u.nrp || '';
+        document.getElementById('editAccNrp').value = u.nrp || '';
+        document.getElementById('editAccRole').value = u.role || 'USER';
+        document.getElementById('editAccName').value = u.nama_lengkap || '';
+        document.getElementById('editAccJabatan').value = u.jabatan || '';
+        document.getElementById('editAccWa').value = u.no_wa || '';
+        document.getElementById('editAccStatus').value = u.status_akun === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+        document.getElementById('editAccPwd').value = '';
+
+        const selPerusahaan = document.getElementById('editAccPerusahaan');
+        const selDept = document.getElementById('editAccDept');
+        const selSection = document.getElementById('editAccSection');
+        if (selPerusahaan) selPerusahaan.innerHTML = buildSelectOptionsWithOther(m.perusahaan, u.perusahaan || '', 'Pilih Perusahaan');
+        if (selDept) selDept.innerHTML = buildSelectOptionsWithOther(m.departemen, u.departemen || '', 'Pilih Departemen');
+        if (selSection) selSection.innerHTML = buildSelectOptionsWithOther(m.section, u.section || '', 'Pilih Section');
+
+        ['editAccPerusahaanOther', 'editAccDeptOther', 'editAccSectionOther'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) { el.value = ''; el.classList.add('hidden'); el.required = false; }
+        });
+
+        document.getElementById('editUserModal')?.classList.remove('hidden');
+    }
+
+    async function handleEditUserByAdmin(e) {
+        e.preventDefault();
+        const curUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        if (String(curUser.role || '').toUpperCase().trim() !== 'ADMIN') {
+            return showToast('Hanya Admin yang dapat mengedit akun pengguna.', 'error');
+        }
+
+        const origNrp = (document.getElementById('editAccOrigNrp')?.value || '').trim().toUpperCase();
+        const newNrp = (document.getElementById('editAccNrp')?.value || '').trim().toUpperCase();
+        const nama = (document.getElementById('editAccName')?.value || '').trim().toUpperCase();
+        const jabatan = (document.getElementById('editAccJabatan')?.value || '').trim().toUpperCase();
+        const wa = (document.getElementById('editAccWa')?.value || '').trim();
+        const role = (document.getElementById('editAccRole')?.value || 'USER').trim().toUpperCase();
+        const status = (document.getElementById('editAccStatus')?.value || 'ACTIVE').trim().toUpperCase();
+        const newPwd = (document.getElementById('editAccPwd')?.value || '').trim();
+
+        if (!newNrp || !nama) {
+            return showToast('NRP dan Nama Lengkap wajib diisi!', 'error');
+        }
+
+        const users = getUsers() || [];
+        const idx = users.findIndex(item => String(item.nrp || '').toUpperCase().trim() === origNrp);
+        if (idx === -1) return showToast('Akun target tidak ditemukan.', 'error');
+
+        if (newNrp !== origNrp && users.some(item => String(item.nrp || '').toUpperCase().trim() === newNrp)) {
+            return showToast(`NRP ${newNrp} sudah digunakan akun lain!`, 'error');
+        }
+
+        const finalPerusahaan = resolveMasterValue('editAccPerusahaan', 'editAccPerusahaanOther', 'perusahaan') || 'PPA';
+        const finalDept = resolveMasterValue('editAccDept', 'editAccDeptOther', 'departemen') || 'PLANT';
+        const finalSection = resolveMasterValue('editAccSection', 'editAccSectionOther', 'section') || 'SE';
+
+        const updatedPayload = {
+            nrp: newNrp,
+            nama_lengkap: nama,
+            jabatan: jabatan || '-',
+            perusahaan: finalPerusahaan,
+            departemen: finalDept,
+            section: finalSection,
+            no_wa: wa,
+            role: role,
+            status_akun: status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE'
+        };
+
+        const btn = document.getElementById('btnSaveEditUser');
+        const origBtnHtml = btn ? btn.innerHTML : 'Simpan Perubahan';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Menyimpan...';
+        }
+
+        try {
+            if (typeof SUPABASE_KEY !== 'undefined' && SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
+                let dbErr = null;
+                if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+                    const { error } = await supabaseClient.from('users').update(updatedPayload).eq('nrp', origNrp);
+                    dbErr = error;
+                } else {
+                    const res = await fetch(`${SUPABASE_URL}/rest/v1/users?nrp=eq.${encodeURIComponent(origNrp)}`, {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': SUPABASE_KEY,
+                            'Authorization': `Bearer ${SUPABASE_KEY}`,
+                            'Prefer': 'return=minimal'
+                        },
+                        body: JSON.stringify(updatedPayload)
+                    });
+                    if (!res.ok) {
+                        const errJson = await res.json().catch(() => ({}));
+                        dbErr = { message: errJson.message || `HTTP ${res.status}` };
+                    }
+                }
+                if (dbErr) {
+                    showToast(`Gagal menyimpan perubahan akun: ${dbErr.message || 'Database error'}`, 'error');
+                    return;
+                }
+
+                if (newPwd) {
+                    let rpcOk = false;
+                    try {
+                        const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_reset_portal_password`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'apikey': SUPABASE_KEY,
+                                'Authorization': `Bearer ${SUPABASE_KEY}`
+                            },
+                            body: JSON.stringify({
+                                p_admin_nrp: curUser.nrp || 'ADMIN',
+                                p_target_nrp: newNrp,
+                                p_new_password: newPwd
+                            })
+                        });
+                        if (rpcRes.ok) {
+                            const rpcData = await rpcRes.json().catch(() => ({}));
+                            rpcOk = !!(rpcData && rpcData.ok);
+                        }
+                    } catch (rpcErr) {}
+                    if (!rpcOk) {
+                        await fetch(`${SUPABASE_URL}/rest/v1/users?nrp=eq.${encodeURIComponent(newNrp)}`, {
+                            method: 'PATCH',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'apikey': SUPABASE_KEY,
+                                'Authorization': `Bearer ${SUPABASE_KEY}`,
+                                'Prefer': 'return=minimal'
+                            },
+                            body: JSON.stringify({ password_hash: newPwd })
+                        }).catch(() => {});
+                    }
+                }
+            }
+
+            users[idx] = { ...users[idx], ...updatedPayload };
+            saveUsers(users);
+
+            const editedSelf = String(curUser.nrp || '').toUpperCase().trim() === origNrp;
+            if (editedSelf) {
+                localStorage.setItem('lifting_user', JSON.stringify(updatedPayload));
+            }
+
+            document.getElementById('editUserModal')?.classList.add('hidden');
+            showToast(`Akun ${updatedPayload.nama_lengkap} (${updatedPayload.nrp}) berhasil diperbarui!`, 'success');
+            if (editedSelf) {
+                renderApp(true);
+            } else {
+                updateAccountTableOnly();
+            }
+        } catch (err) {
+            showToast(`Gagal mengedit akun: ${err.message || 'Error'}`, 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origBtnHtml;
+            }
+        }
     }
 

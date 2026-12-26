@@ -638,6 +638,84 @@
                 </div>
             </div>
 
+            <div id="editUserModal" onclick="if(event.target === this) this.classList.add('hidden')" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-[140] hidden p-3">
+                <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col max-h-[92vh]">
+                    <div class="p-3.5 border-b border-slate-100 flex justify-between items-center bg-amber-50 shrink-0">
+                        <h3 class="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+                            <i class="fa-solid fa-user-pen text-amber-600"></i> Edit Akun Pengguna
+                        </h3>
+                        <button type="button" onclick="document.getElementById('editUserModal').classList.add('hidden')" class="text-slate-400 hover:text-red-500 cursor-pointer"><i class="fa-solid fa-times text-sm"></i></button>
+                    </div>
+                    <form onsubmit="handleEditUserByAdmin(event)" class="p-4 space-y-2.5 overflow-y-auto hide-scrollbar text-left">
+                        <input type="hidden" id="editAccOrigNrp">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">NRP *</label>
+                                <input type="text" id="editAccNrp" oninput="this.value = this.value.toUpperCase()" placeholder="NRP/ID" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs outline-none focus:border-cyan-500 font-mono" required>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Role Akun *</label>
+                                <select id="editAccRole" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs outline-none focus:border-cyan-500 bg-white font-semibold cursor-pointer" required>
+                                    <option value="MANPOWER">MANPOWER (MP)</option>
+                                    <option value="USER">USER</option>
+                                    <option value="GL">GROUP LEADER (GL)</option>
+                                    <option value="PE">PE (PLANT ENGINEER)</option>
+                                    <option value="ADMIN">ADMIN</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Nama Lengkap *</label>
+                            <input type="text" id="editAccName" oninput="this.value = this.value.toUpperCase()" placeholder="Nama Lengkap" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs outline-none focus:border-cyan-500" required>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Jabatan *</label>
+                                <input type="text" id="editAccJabatan" oninput="this.value = this.value.toUpperCase()" placeholder="OPERATOR / RIGGER" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs outline-none focus:border-cyan-500 font-semibold" required>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">No WhatsApp</label>
+                                <input type="text" id="editAccWa" placeholder="08..." class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs outline-none focus:border-cyan-500">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Perusahaan *</label>
+                            <select id="editAccPerusahaan" onchange="handleSelectOther(this, 'editAccPerusahaanOther')" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs outline-none focus:border-cyan-500 bg-white font-medium cursor-pointer" required></select>
+                            <input type="text" id="editAccPerusahaanOther" oninput="this.value = this.value.toUpperCase()" placeholder="Ketik nama perusahaan..." class="hidden w-full border border-cyan-400 bg-cyan-50/30 rounded px-2 py-1 text-xs mt-1 outline-none">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Departemen *</label>
+                                <select id="editAccDept" onchange="handleSelectOther(this, 'editAccDeptOther')" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs outline-none focus:border-cyan-500 bg-white font-medium cursor-pointer" required></select>
+                                <input type="text" id="editAccDeptOther" oninput="this.value = this.value.toUpperCase()" placeholder="Ketik departemen..." class="hidden w-full border border-cyan-400 bg-cyan-50/30 rounded px-2 py-1 text-xs mt-1 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Section *</label>
+                                <select id="editAccSection" onchange="handleSelectOther(this, 'editAccSectionOther')" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs outline-none focus:border-cyan-500 bg-white font-medium cursor-pointer" required></select>
+                                <input type="text" id="editAccSectionOther" oninput="this.value = this.value.toUpperCase()" placeholder="Ketik section..." class="hidden w-full border border-cyan-400 bg-cyan-50/30 rounded px-2 py-1 text-xs mt-1 outline-none">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Status Akun *</label>
+                                <select id="editAccStatus" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs outline-none focus:border-cyan-500 bg-white font-semibold cursor-pointer" required>
+                                    <option value="ACTIVE">ACTIVE</option>
+                                    <option value="INACTIVE">INACTIVE</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Password Baru (Opsional)</label>
+                                <input type="text" id="editAccPwd" placeholder="Kosongkan jika tetap" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs outline-none focus:border-cyan-500 font-mono">
+                            </div>
+                        </div>
+                        <div class="pt-2 grid grid-cols-2 gap-2">
+                            <button type="button" onclick="document.getElementById('editUserModal').classList.add('hidden')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded text-xs transition-colors cursor-pointer">Batal</button>
+                            <button type="submit" id="btnSaveEditUser" class="bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-2 rounded text-xs transition-colors shadow-md cursor-pointer">Simpan Perubahan</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
             <div id="p2hDetailModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex justify-center items-center z-[142] hidden p-2 sm:p-4">
                 <div class="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[94vh] overflow-hidden flex flex-col">
                     <div class="p-3 border-b border-slate-200 flex justify-between items-center gap-2 bg-slate-50 shrink-0">
