@@ -115,24 +115,24 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <input type="text" id="del_nama" placeholder="Nama Pemohon..." value="${valDelNama}" oninput="this.value = this.value.toUpperCase(); saveOrderDraft();" class="w-full border border-slate-300 rounded-md px-2.5 py-1.5 focus:border-cyan-500 outline-none bg-white font-medium" required>
                     <div>
+                        <select id="del_vendor" onchange="handleSelectOther(this, 'del_vendor_other')" class="w-full border border-slate-300 rounded-md px-2.5 py-1.5 bg-white focus:border-cyan-500 outline-none font-medium cursor-pointer" required>
+                            ${buildSelectOptionsWithOther(m.perusahaan, valDelVendor, 'Perusahaan')}
+                        </select>
+                        <input type="text" id="del_vendor_other" oninput="this.value = this.value.toUpperCase(); saveOrderDraft();" placeholder="Ketik perusahaan..." class="hidden w-full border border-cyan-400 bg-cyan-50/30 rounded-md px-2 py-1 text-xs mt-1 outline-none">
+                    </div>
+                    <div>
                         <select id="del_dept" onchange="handleSelectOther(this, 'del_dept_other')" class="w-full border border-slate-300 rounded-md px-2.5 py-1.5 bg-white focus:border-cyan-500 outline-none font-medium cursor-pointer" required>
                             ${buildSelectOptionsWithOther(m.departemen, valDelDept, 'Departemen')}
                         </select>
                         <input type="text" id="del_dept_other" oninput="this.value = this.value.toUpperCase(); saveOrderDraft();" placeholder="Ketik departemen..." class="hidden w-full border border-cyan-400 bg-cyan-50/30 rounded-md px-2 py-1 text-xs mt-1 outline-none">
                     </div>
                     <div>
-                        <select id="del_vendor" onchange="handleSelectOther(this, 'del_vendor_other')" class="w-full border border-slate-300 rounded-md px-2.5 py-1.5 bg-white focus:border-cyan-500 outline-none font-medium cursor-pointer" required>
-                            ${buildSelectOptionsWithOther(m.perusahaan, valDelVendor, 'Perusahaan')}
-                        </select>
-                        <input type="text" id="del_vendor_other" oninput="this.value = this.value.toUpperCase(); saveOrderDraft();" placeholder="Ketik perusahaan..." class="hidden w-full border border-cyan-400 bg-cyan-50/30 rounded-md px-2 py-1 text-xs mt-1 outline-none">
-                    </div>
-                    <input type="number" id="del_wa" placeholder="No WhatsApp..." value="${valDelWa}" oninput="saveOrderDraft()" class="w-full border border-slate-300 rounded-md px-2.5 py-1.5 focus:border-cyan-500 outline-none bg-white font-medium" required>
-                    <div class="sm:col-span-2">
                         <select id="del_sect" onchange="handleSelectOther(this, 'del_sect_other')" class="w-full border border-slate-300 rounded-md px-2.5 py-1.5 bg-white focus:border-cyan-500 outline-none font-medium cursor-pointer" required>
                             ${buildSelectOptionsWithOther(m.section, valDelSect, 'Section')}
                         </select>
                         <input type="text" id="del_sect_other" oninput="this.value = this.value.toUpperCase(); saveOrderDraft();" placeholder="Ketik section..." class="hidden w-full border border-cyan-400 bg-cyan-50/30 rounded-md px-2 py-1 text-xs mt-1 outline-none">
                     </div>
+                    <input type="number" id="del_wa" placeholder="No WhatsApp..." value="${valDelWa}" oninput="saveOrderDraft()" class="sm:col-span-2 w-full border border-slate-300 rounded-md px-2.5 py-1.5 focus:border-cyan-500 outline-none bg-white font-medium" required>
                 </div>
             </div>` : `
             <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-3 flex items-center justify-between shadow-2xs">
@@ -638,22 +638,217 @@
             
             ${fotoHtml}
             
-            <div class="flex gap-2 mt-2 flex-wrap">
-                <button onclick="copyJobToWA('${job.no_wo}', true)" class="flex-1 bg-[#0891b2] hover:bg-cyan-700 text-white font-bold py-2 rounded-md text-[11px] flex items-center justify-center gap-1.5 shadow-sm transition-colors"><i class="fa-regular fa-copy"></i> Salin Detail Job</button>
-                ${(job.jam_start_aktual || job.operator || job.status === 'COMPLETED' || job.status === 'ON PROGRESS') ? `
-                <button onclick="copyJobToWA('${job.no_wo}', false)" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-md text-[11px] flex items-center justify-center gap-1.5 shadow-sm transition-colors"><i class="fa-brands fa-whatsapp"></i> Salin Laporan MP</button>
-                ` : ''}
-                ${(currentUser && currentUser.role === 'ADMIN') ? `
-                <button onclick="document.getElementById('detailJobModal').classList.add('hidden'); confirmHapusOrder('${job.no_wo}');" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-3 rounded-md text-[11px] flex items-center justify-center gap-1 shadow-sm transition-colors cursor-pointer" title="Hapus Order"><i class="fa-solid fa-trash"></i> Hapus</button>
-                ` : ''}
-                <button onclick="document.getElementById('detailJobModal').classList.add('hidden')" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 rounded-md text-[11px] shadow-sm transition-colors">Tutup Detail</button>
-            </div>
+            ${(() => {
+                const curRole = String((currentUser && currentUser.role) || '').toUpperCase().trim();
+                const safeWo = escapeHtml(job.no_wo);
+                const btnBase = 'font-bold py-2 px-2 rounded-md text-[11px] flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer whitespace-nowrap';
+                const btnHapus = `<button type="button" id="btnDetailHapus" onclick="document.getElementById('detailJobModal').classList.add('hidden'); confirmHapusOrder('${safeWo}');" class="${btnBase} bg-red-600 hover:bg-red-700 text-white" title="Hapus Order"><i class="fa-solid fa-trash"></i> Hapus</button>`;
+                const btnEdit = `<button type="button" id="btnDetailEdit" onclick="openEditUserOrderDetail('${safeWo}')" class="${btnBase} bg-amber-500 hover:bg-amber-600 text-white" title="Edit Detail Order User"><i class="fa-solid fa-pen-to-square"></i> Edit</button>`;
+                const btnSalin = `<button type="button" id="btnDetailSalin" onclick="copyJobToWA('${safeWo}', true)" class="${btnBase} bg-[#0891b2] hover:bg-cyan-700 text-white" title="Salin Detail Job"><i class="fa-regular fa-copy"></i> Salin</button>`;
+                let actionRow = '';
+                if (curRole === 'ADMIN') {
+                    actionRow = `<div id="detailJobActionBtns" class="grid grid-cols-3 gap-2 mt-2">${btnHapus}${btnEdit}${btnSalin}</div>`;
+                } else if (curRole === 'GL') {
+                    actionRow = `<div id="detailJobActionBtns" class="grid grid-cols-2 gap-2 mt-2">${btnEdit}${btnSalin}</div>`;
+                } else {
+                    actionRow = `<div id="detailJobActionBtns" class="grid grid-cols-1 gap-2 mt-2">${btnSalin}</div>`;
+                }
+                const mpReportBtn = (job.jam_start_aktual || job.operator || job.status === 'COMPLETED' || job.status === 'ON PROGRESS')
+                    ? `<button type="button" onclick="copyJobToWA('${safeWo}', false)" class="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-md text-[11px] flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"><i class="fa-brands fa-whatsapp"></i> Salin Laporan MP</button>`
+                    : '';
+                return actionRow + mpReportBtn;
+            })()}
         `;
         document.getElementById('detailJobModal').classList.remove('hidden');
 
         if (hasFotoAttached) {
             fetchOrderPhotoFromDrive(job.no_wo);
         }
+    }
+
+    function openEditUserOrderDetail(wo) {
+        const currentUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        const curRole = String(currentUser.role || '').toUpperCase().trim();
+        if (curRole !== 'ADMIN' && curRole !== 'GL') {
+            return showToast('Hanya Admin atau GL yang dapat mengubah detail order.', 'error');
+        }
+        const job = getOrders().find(j => j.no_wo === wo);
+        if (!job) return;
+        const m = getMasterData();
+        const safeWo = escapeHtml(job.no_wo);
+        const durRaw = String(job.durasi_request || '').trim();
+        const durMatch = durRaw.match(/^\s*([0-9]+(?:[.,][0-9]+)?)\s*(JAM|HARI)?/i);
+        const durNum = durMatch ? durMatch[1].replace(',', '.') : '';
+        const durUnit = (durMatch && durMatch[2]) ? durMatch[2].toUpperCase() : (job.kategori === 'Big Crane' ? 'HARI' : 'JAM');
+
+        document.getElementById('detailJobContent').innerHTML = `
+            <form onsubmit="saveEditUserOrderDetail(event, '${safeWo}')" class="space-y-2.5">
+                <div class="bg-amber-50 border border-amber-200 rounded-sm p-2 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-[8px] font-bold text-amber-700 uppercase">Edit Detail Order User</div>
+                        <div class="font-mono font-bold text-[11px] ${getWoColorClass(job, 'text-slate-800')} truncate">${safeWo}</div>
+                    </div>
+                    <span class="bg-white border border-amber-200 text-amber-800 text-[9px] font-bold px-2 py-0.5 rounded-sm uppercase shrink-0">${escapeHtml(job.kategori || '-')}</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Nama Pemohon *</label>
+                        <input type="text" id="ed_nama_pemohon" value="${escapeHtml(job.nama_pemohon || '')}" oninput="this.value = this.value.toUpperCase()" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500" required>
+                    </div>
+                    <div>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">No. WhatsApp</label>
+                        <input type="tel" id="ed_no_wa" value="${escapeHtml(job.no_wa || '')}" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Perusahaan</label>
+                    <select id="ed_perusahaan" onchange="handleSelectOther(this, 'ed_perusahaan_other')" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500 bg-white">${buildSelectOptionsWithOther(m.perusahaan, job.perusahaan || '', 'Perusahaan')}</select>
+                    <input type="text" id="ed_perusahaan_other" oninput="this.value = this.value.toUpperCase()" placeholder="Ketik perusahaan..." class="hidden w-full border border-cyan-400 bg-cyan-50/30 rounded-sm px-2 py-1 text-[11px] mt-1 outline-none">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Departemen</label>
+                        <select id="ed_departemen" onchange="handleSelectOther(this, 'ed_departemen_other')" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500 bg-white">${buildSelectOptionsWithOther(m.departemen, job.departemen || '', 'Departemen')}</select>
+                        <input type="text" id="ed_departemen_other" oninput="this.value = this.value.toUpperCase()" placeholder="Ketik departemen..." class="hidden w-full border border-cyan-400 bg-cyan-50/30 rounded-sm px-2 py-1 text-[11px] mt-1 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Section</label>
+                        <select id="ed_section" onchange="handleSelectOther(this, 'ed_section_other')" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500 bg-white">${buildSelectOptionsWithOther(m.section, job.section || '', 'Section')}</select>
+                        <input type="text" id="ed_section_other" oninput="this.value = this.value.toUpperCase()" placeholder="Ketik section..." class="hidden w-full border border-cyan-400 bg-cyan-50/30 rounded-sm px-2 py-1 text-[11px] mt-1 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Tgl Pelaksanaan *</label>
+                        <input type="date" id="ed_tgl" value="${escapeHtml(job.tgl_pelaksanaan || '')}" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500" required>
+                    </div>
+                    <div>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Jam Req${job.kategori === 'Crane Truck' ? ' *' : ''}</label>
+                        <input type="time" id="ed_jam" value="${escapeHtml(job.jam_pelaksanaan || '')}" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500" ${job.kategori === 'Crane Truck' ? 'required' : ''}>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Durasi Request</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="number" step="any" min="0" id="ed_durasi_val" value="${escapeHtml(durNum)}" placeholder="Contoh: 2" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500">
+                        <select id="ed_durasi_satuan" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500 bg-white">
+                            <option value="JAM" ${durUnit === 'JAM' ? 'selected' : ''}>JAM</option>
+                            <option value="HARI" ${durUnit === 'HARI' ? 'selected' : ''}>HARI</option>
+                        </select>
+                    </div>
+                </div>
+
+                ${job.kategori !== 'Big Crane' ? `
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Lokasi Asal *</label>
+                        <input type="text" id="ed_lok_asal" value="${escapeHtml(job.lokasi_angkat || '')}" oninput="this.value = this.value.toUpperCase()" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500" required>
+                    </div>
+                    <div>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Lokasi Tujuan *</label>
+                        <input type="text" id="ed_lok_tujuan" value="${escapeHtml(job.lokasi_tujuan || '')}" oninput="this.value = this.value.toUpperCase()" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500" required>
+                    </div>
+                </div>` : `
+                <div>
+                    <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Lokasi Kerja *</label>
+                    <input type="text" id="ed_lok_asal" value="${escapeHtml(job.lokasi_angkat || '')}" oninput="this.value = this.value.toUpperCase()" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500" required>
+                </div>`}
+
+                <div>
+                    <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Deskripsi *</label>
+                    <textarea id="ed_deskripsi" class="w-full border border-slate-300 rounded-sm px-2 py-1.5 text-[11px] focus:outline-none focus:border-cyan-500 h-16" required>${escapeHtml(job.deskripsi || '')}</textarea>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200">
+                    <button type="button" onclick="viewJobDetail('${safeWo}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-md text-[11px] transition-colors cursor-pointer">Batal</button>
+                    <button type="submit" id="btnSaveUserOrderDetail" class="bg-[#0891b2] hover:bg-cyan-700 text-white font-bold py-2 rounded-md text-[11px] shadow-sm transition-colors cursor-pointer">Simpan</button>
+                </div>
+            </form>
+        `;
+    }
+
+    async function saveEditUserOrderDetail(e, wo) {
+        e.preventDefault();
+        const currentUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
+        const curRole = String(currentUser.role || '').toUpperCase().trim();
+        if (curRole !== 'ADMIN' && curRole !== 'GL') {
+            return showToast('Hanya Admin atau GL yang dapat mengubah detail order.', 'error');
+        }
+        const jobs = getOrders();
+        const idx = jobs.findIndex(j => j.no_wo === wo);
+        if (idx === -1) return;
+
+        const btn = document.getElementById('btnSaveUserOrderDetail');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Menyimpan...';
+        }
+
+        const namaPemohon = (document.getElementById('ed_nama_pemohon')?.value || '').trim().toUpperCase();
+        const noWa = (document.getElementById('ed_no_wa')?.value || '').trim();
+        const perusahaan = resolveMasterValue('ed_perusahaan', 'ed_perusahaan_other', 'perusahaan');
+        const departemen = resolveMasterValue('ed_departemen', 'ed_departemen_other', 'departemen');
+        const section = resolveMasterValue('ed_section', 'ed_section_other', 'section');
+        const tgl = document.getElementById('ed_tgl')?.value || '';
+        const jam = document.getElementById('ed_jam')?.value || '';
+        const durVal = (document.getElementById('ed_durasi_val')?.value || '').trim();
+        const durSatuan = document.getElementById('ed_durasi_satuan')?.value || (jobs[idx].kategori === 'Big Crane' ? 'HARI' : 'JAM');
+        const deskripsi = (document.getElementById('ed_deskripsi')?.value || '').trim();
+
+        jobs[idx].nama_pemohon = namaPemohon;
+        jobs[idx].no_wa = noWa;
+        if (perusahaan) jobs[idx].perusahaan = perusahaan;
+        if (departemen) jobs[idx].departemen = departemen;
+        if (section) jobs[idx].section = section;
+        jobs[idx].tgl_pelaksanaan = tgl;
+        jobs[idx].jam_pelaksanaan = jam;
+        if (jobs[idx].kategori === 'Crane Truck' && jam) {
+            const h = parseInt(jam.split(':')[0], 10);
+            if (!isNaN(h)) jobs[idx].shift = (h >= 5 && h < 17) ? 'Shift 1' : 'Shift 2';
+        }
+        jobs[idx].durasi_request = durVal ? `${durVal} ${durSatuan}` : '';
+        if (jobs[idx].kategori !== 'Big Crane') {
+            jobs[idx].lokasi_angkat = (document.getElementById('ed_lok_asal')?.value || '').trim().toUpperCase();
+            jobs[idx].lokasi_tujuan = (document.getElementById('ed_lok_tujuan')?.value || '').trim().toUpperCase();
+        } else {
+            jobs[idx].lokasi_angkat = (document.getElementById('ed_lok_asal')?.value || '').trim().toUpperCase();
+            jobs[idx].lokasi_tujuan = '';
+        }
+        jobs[idx].deskripsi = deskripsi;
+
+        window.globalOrdersCache = jobs;
+        saveOrders(jobs);
+
+        if (SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
+            try {
+                const cleanRow = sanitizeOrderForSupabase(jobs[idx]);
+                if (supabaseClient) {
+                    await supabaseClient.from('orders').update(cleanRow).eq('no_wo', wo);
+                } else {
+                    await fetch(`${SUPABASE_URL}/rest/v1/orders?no_wo=eq.${encodeURIComponent(wo)}`, {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': SUPABASE_KEY,
+                            'Authorization': `Bearer ${SUPABASE_KEY}`,
+                            'Prefer': 'return=minimal'
+                        },
+                        body: JSON.stringify(cleanRow)
+                    });
+                }
+            } catch (err) {
+                console.warn('Gagal update detail order ke Supabase:', err);
+            }
+        }
+
+        showToast(`Detail order ${wo} berhasil diperbarui!`, 'success');
+        if (typeof renderApp === 'function') renderApp(true);
+        viewJobDetail(wo);
     }
 
     /* ========================================================

@@ -322,7 +322,7 @@
                 </div>
             </div>
 
-            <div id="detailJobModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-[120] hidden p-3">
+            <div id="detailJobModal" onclick="if(event.target === this) this.classList.add('hidden')" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-[120] hidden p-3">
                 <div class="bg-white rounded-md shadow-xl w-full max-w-sm overflow-hidden flex flex-col max-h-[90vh]">
                     <div class="p-2 border-b border-slate-200 flex justify-between items-center shrink-0">
                         <h3 class="font-bold text-slate-800 text-xs">Detail Pekerjaan</h3>
