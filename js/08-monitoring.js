@@ -844,13 +844,13 @@
     function generateBerkasPdfFileName(job, mode) {
         if (!job) return `BERKAS_${Date.now()}.pdf`;
         if (mode === 'rekapan_rental') {
-            // Format Rental: No Armada_tgl_Deskripsi job_nama yg order_perusahaan_departemen/Section
+            // Format Rental: tgl_No Armada_Deskripsi job_nama yg order_perusahaan_departemen-Section
             const deptSect = job.section
                 ? `${sanitizeFileNamePart(job.departemen, 20)}-${sanitizeFileNamePart(job.section, 20)}`
                 : sanitizeFileNamePart(job.departemen, 30);
             const parts = [
-                sanitizeFileNamePart(job.unit || 'TANPA-UNIT', 25),
                 sanitizeFileNamePart(formatDisplayDate(job.tgl_pelaksanaan), 15),
+                sanitizeFileNamePart(job.unit || 'TANPA-UNIT', 25),
                 sanitizeFileNamePart(job.deskripsi || '-', 45),
                 sanitizeFileNamePart(job.nama_pemohon || '-', 30),
                 sanitizeFileNamePart(job.perusahaan || '-', 25),
@@ -858,14 +858,14 @@
             ];
             return `${parts.join('_')}.pdf`;
         }
-        // Format Bigcrane: No WO_no armada_tgl_deskripsi job_Lokasi/tujuan
+        // Format Bigcrane: tgl_No WO_no armada_deskripsi job_Lokasi/tujuan
         const lokTujuan = job.lokasi_tujuan
             ? `${sanitizeFileNamePart(job.lokasi_angkat, 25)}-${sanitizeFileNamePart(job.lokasi_tujuan, 25)}`
             : sanitizeFileNamePart(job.lokasi_angkat || '-', 40);
         const parts = [
+            sanitizeFileNamePart(formatDisplayDate(job.tgl_pelaksanaan), 15),
             sanitizeFileNamePart(job.no_wo || '-', 25),
             sanitizeFileNamePart(job.unit || 'TANPA-UNIT', 25),
-            sanitizeFileNamePart(formatDisplayDate(job.tgl_pelaksanaan), 15),
             sanitizeFileNamePart(job.deskripsi || '-', 45),
             lokTujuan
         ];
