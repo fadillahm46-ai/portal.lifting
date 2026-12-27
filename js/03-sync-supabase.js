@@ -1172,12 +1172,14 @@
     }
 
     function resetMonitoringFilter() {
-        const useWeeklyDefault = ['riwayat_selesai', 'rekapan_rental', 'rekapan_bigcrane'].includes(currentTab);
-        const defWeek = useWeeklyDefault ? getWeekRangeSundayToSaturday() : { start: '', end: '' };
+        const isRekapanTab = ['rekapan_rental', 'rekapan_bigcrane'].includes(currentTab);
+        const defRange = isRekapanTab
+            ? (typeof getMonthRangeFirstToLast === 'function' ? getMonthRangeFirstToLast() : getWeekRangeSundayToSaturday())
+            : (currentTab === 'riwayat_selesai' ? getWeekRangeSundayToSaturday() : { start: '', end: '' });
         const elStart = document.getElementById('filter_tgl_mulai');
         const elEnd = document.getElementById('filter_tgl_selesai');
-        if (elStart) elStart.value = defWeek.start;
-        if (elEnd) elEnd.value = defWeek.end;
+        if (elStart) elStart.value = defRange.start;
+        if (elEnd) elEnd.value = defRange.end;
         const elShift = document.getElementById('filter_shift');
         if (elShift) elShift.value = 'ALL';
         const elCat = document.getElementById('filter_admin_kategori');

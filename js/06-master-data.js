@@ -1,4 +1,5 @@
     let currentP2hToolCategory = 'crane_truck';
+    let editingMasterItem = null; // { key, idx }
     let accountSearchQuery = '';
     let accountSortKey = '';
     let accountSortDir = 'asc';
@@ -237,18 +238,28 @@
                     ${list.map((item, idx) => {
                         const col = getCompanyWoColor(item);
                         const isRed = col === 'merah';
+                        const isEditing = editingMasterItem && editingMasterItem.key === 'perusahaan' && editingMasterItem.idx === idx;
+                        if (isEditing) {
+                            return `
+                        <form onsubmit="saveEditMasterItem(event, 'perusahaan', ${idx})" class="flex items-center gap-1.5 p-1.5 bg-white border border-cyan-400 rounded-md shadow-2xs">
+                            <input type="text" id="editMasterItemInput_perusahaan_${idx}" value="${escapeHtml(item)}" oninput="this.value = this.value.toUpperCase()" onkeydown="if(event.key==='Escape'){event.preventDefault();cancelEditMasterItem();}" class="flex-1 min-w-0 border border-slate-300 focus:border-cyan-500 rounded px-2 py-1 text-[11px] font-bold text-slate-800 outline-none bg-white" required>
+                            <button type="submit" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1 rounded text-[10px] font-bold cursor-pointer shrink-0" title="Simpan perubahan"><i class="fa-solid fa-check"></i></button>
+                            <button type="button" onclick="cancelEditMasterItem()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 px-2 py-1 rounded text-[10px] font-bold cursor-pointer shrink-0" title="Batal"><i class="fa-solid fa-xmark"></i></button>
+                        </form>`;
+                        }
                         return `
                         <div class="flex items-center justify-between p-2 bg-slate-50 border ${isRed ? 'border-red-200 bg-red-50/30' : 'border-slate-200'} rounded-md gap-2 shadow-2xs">
                             <div class="flex items-center gap-1.5 min-w-0 flex-1">
                                 <span class="w-2 h-2 rounded-full ${isRed ? 'bg-red-500' : 'bg-cyan-600'} shrink-0"></span>
-                                <span class="font-bold text-slate-800 text-[11px] truncate" title="${item}">${item}</span>
+                                <span class="font-bold text-slate-800 text-[11px] truncate" title="${escapeHtml(item)}">${escapeHtml(item)}</span>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
-                                <select onchange="setCompanyWoColor('${item}', this.value)" class="text-[9px] font-bold rounded px-1.5 py-1 border ${isRed ? 'border-red-300 bg-white text-red-600' : 'border-cyan-200 bg-white text-cyan-700'} cursor-pointer outline-none shadow-2xs" title="Ubah warna No WO untuk ${item}">
+                                <select onchange="setCompanyWoColor('${escapeHtml(item)}', this.value)" class="text-[9px] font-bold rounded px-1.5 py-1 border ${isRed ? 'border-red-300 bg-white text-red-600' : 'border-cyan-200 bg-white text-cyan-700'} cursor-pointer outline-none shadow-2xs" title="Ubah warna No WO untuk ${escapeHtml(item)}">
                                     <option value="biru" ${!isRed ? 'selected' : ''}>🔵 Biru</option>
                                     <option value="merah" ${isRed ? 'selected' : ''}>🔴 Merah</option>
                                 </select>
-                                <button onclick="deleteMasterDataItem('perusahaan', ${idx})" class="text-slate-400 hover:text-red-500 text-xs ml-1" title="Hapus Perusahaan"><i class="fa-solid fa-trash"></i></button>
+                                <button type="button" onclick="startEditMasterItem('perusahaan', ${idx})" class="text-slate-400 hover:text-amber-600 text-xs cursor-pointer ml-1" title="Edit Nama Perusahaan"><i class="fa-solid fa-pen-to-square"></i></button>
+                                <button type="button" onclick="deleteMasterDataItem('perusahaan', ${idx})" class="text-slate-400 hover:text-red-500 text-xs ml-0.5 cursor-pointer" title="Hapus Perusahaan"><i class="fa-solid fa-trash"></i></button>
                             </div>
                         </div>`;
                     }).join('')}
@@ -363,11 +374,25 @@
                     <button type="submit" class="bg-[#0891b2] hover:bg-cyan-700 text-white font-bold px-3 py-1.5 rounded text-xs transition-colors shadow-sm flex items-center gap-1"><i class="fa-solid fa-plus"></i> Tambah</button>
                 </form>
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                    ${list.map((item, idx) => `
-                    <div class="flex items-center justify-between p-2 bg-slate-50 border border-slate-200 rounded-md">
-                        <span class="font-semibold text-slate-700 text-[11px] truncate">${item}</span>
-                        <button onclick="deleteMasterDataItem('${currentMasterTab}', ${idx})" class="text-slate-400 hover:text-red-500 text-xs ml-2"><i class="fa-solid fa-trash"></i></button>
-                    </div>`).join('')}
+                    ${list.map((item, idx) => {
+                        const isEditing = editingMasterItem && editingMasterItem.key === currentMasterTab && editingMasterItem.idx === idx;
+                        if (isEditing) {
+                            return `
+                        <form onsubmit="saveEditMasterItem(event, '${currentMasterTab}', ${idx})" class="flex items-center gap-1.5 p-1.5 bg-white border border-cyan-400 rounded-md shadow-2xs">
+                            <input type="text" id="editMasterItemInput_${currentMasterTab}_${idx}" value="${escapeHtml(item)}" oninput="this.value = this.value.toUpperCase()" onkeydown="if(event.key==='Escape'){event.preventDefault();cancelEditMasterItem();}" class="flex-1 min-w-0 border border-slate-300 focus:border-cyan-500 rounded px-2 py-1 text-[11px] font-bold text-slate-800 outline-none bg-white" required>
+                            <button type="submit" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1 rounded text-[10px] font-bold cursor-pointer shrink-0" title="Simpan perubahan"><i class="fa-solid fa-check"></i></button>
+                            <button type="button" onclick="cancelEditMasterItem()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 px-2 py-1 rounded text-[10px] font-bold cursor-pointer shrink-0" title="Batal"><i class="fa-solid fa-xmark"></i></button>
+                        </form>`;
+                        }
+                        return `
+                    <div class="flex items-center justify-between p-2 bg-slate-50 border border-slate-200 rounded-md gap-2">
+                        <span class="font-semibold text-slate-700 text-[11px] truncate flex-1 min-w-0" title="${escapeHtml(item)}">${escapeHtml(item)}</span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="startEditMasterItem('${currentMasterTab}', ${idx})" class="text-slate-400 hover:text-amber-600 text-xs cursor-pointer" title="Edit Nama"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button type="button" onclick="deleteMasterDataItem('${currentMasterTab}', ${idx})" class="text-slate-400 hover:text-red-500 text-xs cursor-pointer" title="Hapus Item"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>`;
+                    }).join('')}
                 </div>
             </div>`;
         }
@@ -383,7 +408,7 @@
                 </div>
             </div>
             <div class="flex gap-1 overflow-x-auto hide-scrollbar pb-1 border-b border-slate-200">
-                ${tabs.map(t => `<button onclick="currentMasterTab='${t.id}'; renderApp(true)" class="px-3 py-1.5 rounded-t font-bold text-[10px] whitespace-nowrap transition-colors ${currentMasterTab === t.id ? 'bg-[#0891b2] text-white' : 'text-slate-500 hover:bg-slate-100'}">${t.label}</button>`).join('')}
+                ${tabs.map(t => `<button onclick="editingMasterItem=null; currentMasterTab='${t.id}'; renderApp(true)" class="px-3 py-1.5 rounded-t font-bold text-[10px] whitespace-nowrap transition-colors ${currentMasterTab === t.id ? 'bg-[#0891b2] text-white' : 'text-slate-500 hover:bg-slate-100'}">${t.label}</button>`).join('')}
             </div>
             <div>${contentHtml}</div>
         </div>`;
@@ -464,6 +489,132 @@
         saveMasterData(m);
         showToast(nextState ? 'Fitur P2H Tools diaktifkan (ON)' : 'Fitur P2H Tools dinonaktifkan (OFF)', nextState ? 'success' : 'info');
         renderApp(false);
+    }
+
+    function startEditMasterItem(key, idx) {
+        editingMasterItem = { key, idx };
+        renderApp(true);
+        setTimeout(() => {
+            const inp = document.getElementById(`editMasterItemInput_${key}_${idx}`);
+            if (inp) {
+                inp.focus();
+                inp.select();
+            }
+        }, 0);
+    }
+
+    function cancelEditMasterItem() {
+        editingMasterItem = null;
+        renderApp(true);
+    }
+
+    async function saveEditMasterItem(e, key, idx) {
+        if (e) e.preventDefault();
+        const input = document.getElementById(`editMasterItemInput_${key}_${idx}`);
+        const newVal = input ? input.value.trim().toUpperCase() : '';
+        if (!newVal) return showToast('Nama tidak boleh kosong!', 'error');
+
+        const m = getMasterData();
+        if (!Array.isArray(m[key]) || m[key][idx] === undefined) return;
+        const oldVal = String(m[key][idx] || '').trim();
+        if (newVal === oldVal.toUpperCase()) {
+            editingMasterItem = null;
+            renderApp(true);
+            return;
+        }
+        const duplicate = m[key].some((item, i) => i !== idx && String(item || '').trim().toUpperCase() === newVal);
+        if (duplicate) return showToast(`"${newVal}" sudah ada di daftar ini!`, 'error');
+
+        m[key][idx] = newVal;
+
+        if (key === 'perusahaan') {
+            const prevColor = typeof getCompanyWoColor === 'function' ? getCompanyWoColor(oldVal) : 'biru';
+            const oldNorm = typeof normalizeName === 'function' ? normalizeName(oldVal) : oldVal.toUpperCase();
+            const newNorm = typeof normalizeName === 'function' ? normalizeName(newVal) : newVal.toUpperCase();
+            if (!m.perusahaan_colors) m.perusahaan_colors = {};
+            delete m.perusahaan_colors[oldVal];
+            delete m.perusahaan_colors[oldNorm];
+            m.perusahaan_colors[newVal] = prevColor;
+            m.perusahaan_colors[newNorm] = prevColor;
+            if (window.companyColorMap) {
+                delete window.companyColorMap[oldVal];
+                delete window.companyColorMap[oldNorm];
+                window.companyColorMap[newVal] = prevColor;
+                window.companyColorMap[newNorm] = prevColor;
+            }
+            if (typeof SUPABASE_KEY !== 'undefined' && SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
+                try {
+                    if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+                        await supabaseClient.from('company_status').delete().ilike('nama_perusahaan', oldVal);
+                    } else {
+                        await fetch(`${SUPABASE_URL}/rest/v1/company_status?nama_perusahaan=ilike.${encodeURIComponent(oldVal)}`, {
+                            method: 'DELETE',
+                            headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+                        });
+                    }
+                } catch (err) {
+                    console.warn('Gagal hapus nama lama company_status:', err);
+                }
+            }
+            saveMasterData(m);
+            editingMasterItem = null;
+            if (typeof setCompanyWoColor === 'function') {
+                await setCompanyWoColor(newVal, prevColor);
+            }
+            showToast(`Berhasil mengubah "${oldVal}" menjadi "${newVal}"`, 'success');
+            renderApp(true);
+            return;
+        }
+
+        if (['unit_ct', 'unit_big_crane', 'unit_lowboy'].includes(key)) {
+            const normKey = typeof normalizeUnitKey === 'function' ? normalizeUnitKey : (s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''));
+            const oldNorm = normKey(oldVal);
+            const newNorm = normKey(newVal);
+            const migrateMap = (obj) => {
+                if (!obj || typeof obj !== 'object') return obj;
+                const entry = obj[oldVal] || obj[oldNorm];
+                if (entry) {
+                    delete obj[oldVal];
+                    delete obj[oldNorm];
+                    obj[newVal] = entry;
+                    obj[newNorm] = entry;
+                }
+                return obj;
+            };
+            m.unit_status_map = migrateMap(m.unit_status_map);
+            try {
+                const rawLocal = localStorage.getItem('lifting_unit_status');
+                if (rawLocal) {
+                    const localMap = migrateMap(JSON.parse(rawLocal));
+                    localStorage.setItem('lifting_unit_status', JSON.stringify(localMap));
+                }
+            } catch (e2) {}
+            if (typeof SUPABASE_KEY !== 'undefined' && SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
+                try {
+                    if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+                        await supabaseClient.from('unit_status').update({ unit_code: newVal }).eq('unit_code', oldVal);
+                    } else {
+                        await fetch(`${SUPABASE_URL}/rest/v1/unit_status?unit_code=eq.${encodeURIComponent(oldVal)}`, {
+                            method: 'PATCH',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'apikey': SUPABASE_KEY,
+                                'Authorization': `Bearer ${SUPABASE_KEY}`,
+                                'Prefer': 'return=minimal'
+                            },
+                            body: JSON.stringify({ unit_code: newVal })
+                        });
+                    }
+                } catch (err) {
+                    console.warn('Gagal update unit_status:', err);
+                }
+            }
+        }
+
+        saveMasterData(m);
+        editingMasterItem = null;
+        showToast(`Berhasil mengubah "${oldVal}" menjadi "${newVal}"`, 'success');
+        renderApp(true);
     }
 
     function addMasterDataItem(e, key) {

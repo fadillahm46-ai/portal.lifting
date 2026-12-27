@@ -440,6 +440,22 @@
         };
     }
 
+    function getMonthRangeFirstToLast(ref = new Date()) {
+        const d = new Date(ref);
+        // Filter bulanan mengacu pada cut-off jam 05.00 operasional
+        if (d.getHours() < 5) {
+            d.setDate(d.getDate() - 1);
+        }
+        const firstDay = new Date(d.getFullYear(), d.getMonth(), 1);
+        const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+        const pad = n => String(n).padStart(2, '0');
+        const format = dt => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+        return {
+            start: format(firstDay),
+            end: format(lastDay)
+        };
+    }
+
     /* ========================================================
        HELPER MASTER DATA DENGAN OPSI "+ LAINNYA (KETIK MANUAL)"
        ======================================================== */

@@ -264,11 +264,15 @@
 
             const isSwitchingTab = (window._resetMonitoringFiltersOnce === true);
             if (isSwitchingTab) window._resetMonitoringFiltersOnce = false;
-            const useWeeklyDefault = (isRiwayat || isRekapan);
-            const defaultWeek = useWeeklyDefault ? getWeekRangeSundayToSaturday() : { start: '', end: '' };
+            const defaultRange = isRekapan
+                ? (typeof getMonthRangeFirstToLast === 'function' ? getMonthRangeFirstToLast() : getWeekRangeSundayToSaturday())
+                : (isRiwayat ? getWeekRangeSundayToSaturday() : { start: '', end: '' });
             const hasDomDate = !isSwitchingTab && !!document.getElementById('filter_tgl_mulai') && !!document.getElementById('filter_tgl_selesai');
-            let tglMulai = hasDomDate ? document.getElementById('filter_tgl_mulai').value : defaultWeek.start;
-            let tglSelesai = hasDomDate ? document.getElementById('filter_tgl_selesai').value : defaultWeek.end;
+            let tglMulai = hasDomDate ? document.getElementById('filter_tgl_mulai').value : defaultRange.start;
+            let tglSelesai = hasDomDate ? document.getElementById('filter_tgl_selesai').value : defaultRange.end;
+            if (isSwitchingTab && isRekapan && defaultRange.start && typeof ensureOrdersDateRangeLoaded === 'function') {
+                setTimeout(() => ensureOrdersDateRangeLoaded(defaultRange.start), 0);
+            }
             let filterShift = (!isRekapan && !isSwitchingTab && document.getElementById('filter_shift')) ? document.getElementById('filter_shift').value : 'ALL';
             let filterKategori = (isRekapan || isSwitchingTab || !document.getElementById('filter_admin_kategori'))
                 ? 'ALL'
