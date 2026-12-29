@@ -70,11 +70,11 @@
         if (cat === 'Crane Truck') {
             formFields = `
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                    <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Tgl Pelaksanaan *</label><input type="date" id="req_tgl" value="${valTgl}" class="w-full border border-slate-300 rounded-md px-2.5 py-2 text-xs focus:outline-none focus:border-cyan-500" required></div>
+                    <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Tgl Eksekusi *</label><input type="date" id="req_tgl" value="${valTgl}" class="w-full border border-slate-300 rounded-md px-2.5 py-2 text-xs focus:outline-none focus:border-cyan-500" required></div>
                     <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Shift Kerja</label><input type="text" id="req_shift" value="${valShift}" class="w-full border border-slate-200 bg-slate-50 rounded-md px-2.5 py-2 text-xs text-slate-500 cursor-not-allowed font-bold" readonly></div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                    <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Jam Req (HH:mm) *</label><input type="time" id="req_jam" value="${valJam}" oninput="updateShiftField(); saveOrderDraft();" class="w-full border border-slate-300 rounded-md px-2.5 py-2 text-xs focus:outline-none focus:border-cyan-500" required></div>
+                    <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Jam Eksekusi (HH:mm) *</label><input type="time" id="req_jam" value="${valJam}" oninput="updateShiftField(); saveOrderDraft();" class="w-full border border-slate-300 rounded-md px-2.5 py-2 text-xs focus:outline-none focus:border-cyan-500" required></div>
                     <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Durasi (Jam) *</label><input type="number" step="0.5" id="req_durasi" value="${valDurasi}" class="w-full border border-slate-300 rounded-md px-2.5 py-2 text-xs focus:outline-none focus:border-cyan-500" required></div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
@@ -87,7 +87,7 @@
         } else if (cat === 'Big Crane') {
             formFields = `
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                    <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Tgl Pelaksanaan *</label><input type="date" id="req_tgl" value="${valTgl}" class="w-full border border-slate-300 rounded-md px-2.5 py-2 text-xs focus:outline-none focus:border-cyan-500" required></div>
+                    <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Tgl Eksekusi *</label><input type="date" id="req_tgl" value="${valTgl}" class="w-full border border-slate-300 rounded-md px-2.5 py-2 text-xs focus:outline-none focus:border-cyan-500" required></div>
                     <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Durasi *</label><div class="flex gap-1.5"><input type="number" step="0.5" id="req_durasi" value="${valDurasi}" oninput="saveOrderDraft()" class="w-2/3 border border-slate-300 rounded-md px-2.5 py-2 text-xs focus:outline-none focus:border-cyan-500" required><select id="req_satuan" onchange="saveOrderDraft()" class="w-1/3 border border-slate-300 rounded-md px-2 py-2 text-xs focus:outline-none focus:border-cyan-500 bg-white cursor-pointer"><option value="HARI" ${valSatuan==='HARI'?'selected':''}>Hari</option><option value="JAM" ${valSatuan==='JAM'?'selected':''}>Jam</option></select></div></div>
                 </div>
                 <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Lokasi Kerja *</label><input type="text" id="req_lok_asal" value="${valLokAsal}" oninput="this.value = this.value.toUpperCase(); saveOrderDraft();" class="w-full border border-slate-300 rounded-md px-2.5 py-2 text-xs focus:outline-none focus:border-cyan-500" placeholder="Titik / area kerja..." required></div>
@@ -97,7 +97,7 @@
         } else if (cat === 'Lowboy') {
              formFields = `
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                    <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Tgl Pelaksanaan *</label><input type="date" id="req_tgl" value="${valTgl}" class="w-full border border-slate-300 rounded-md px-2.5 py-2 text-xs focus:outline-none focus:border-cyan-500" required></div>
+                    <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Tgl Eksekusi *</label><input type="date" id="req_tgl" value="${valTgl}" class="w-full border border-slate-300 rounded-md px-2.5 py-2 text-xs focus:outline-none focus:border-cyan-500" required></div>
                     <div><label class="block text-[10px] font-semibold text-slate-600 mb-1">Durasi *</label><div class="flex gap-1.5"><input type="number" step="0.5" id="req_durasi" value="${valDurasi}" class="w-2/3 border border-slate-300 rounded-md px-2.5 py-2 text-xs focus:outline-none focus:border-cyan-500" required><select id="req_satuan" class="w-1/3 border border-slate-300 rounded-md px-2 py-2 text-xs focus:outline-none focus:border-cyan-500 bg-white cursor-pointer"><option value="HARI" ${valSatuan==='HARI'?'selected':''}>Hari</option><option value="JAM" ${valSatuan==='JAM'?'selected':''}>Jam</option></select></div></div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
@@ -582,7 +582,7 @@
                 <div><div class="text-[8px] font-bold text-slate-400 uppercase mb-0.5">STATUS</div><div class="font-bold text-[9px] uppercase ${job.status === 'OPEN' ? 'bg-[#dce6f2] text-[#3b5975] border border-[#b4c7dc] px-1.5 py-0.5 rounded-sm inline-block' : 'text-cyan-600'}">${escapeHtml(job.status)}</div></div>
                 <div><div class="text-[8px] font-bold text-slate-400 uppercase mb-0.5">GROUP LEADER</div><div class="font-bold text-slate-700 uppercase">${escapeHtml(job.gl || '-')}</div></div>
                 <div><div class="text-[8px] font-bold text-slate-400 uppercase mb-0.5">UNIT</div><div class="font-bold text-slate-700 uppercase">${escapeHtml(job.unit || '-')}</div></div>
-                <div><div class="text-[8px] font-bold text-slate-400 uppercase mb-0.5">TGL & JAM</div><div class="font-bold text-slate-700 uppercase">${escapeHtml(formatDisplayDate(job.tgl_pelaksanaan))} ${escapeHtml(job.jam_pelaksanaan||'')}</div></div>
+                <div><div class="text-[8px] font-bold text-slate-400 uppercase mb-0.5">TGL & JAM EKSEKUSI</div><div class="font-bold text-slate-700 uppercase">${escapeHtml(formatDisplayDate(job.tgl_pelaksanaan))} ${escapeHtml(job.jam_pelaksanaan||'')}</div></div>
                 <div><div class="text-[8px] font-bold text-slate-400 uppercase mb-0.5">DURASI REQ</div><div class="font-bold text-slate-700 uppercase">${escapeHtml(job.durasi_request)}</div></div>
                 <div><div class="text-[8px] font-bold text-slate-400 uppercase mb-0.5">OPERATOR</div><div class="font-bold text-slate-700 uppercase">${escapeHtml(job.operator || '-')}</div></div>
                 <div><div class="text-[8px] font-bold text-slate-400 uppercase mb-0.5">RIGGER</div><div class="font-bold text-slate-700 uppercase">${escapeHtml(job.rigger || '-')}${job.rigger2 ? ', ' + escapeHtml(job.rigger2) : ''}</div></div>
@@ -724,11 +724,11 @@
 
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Tgl Pelaksanaan *</label>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Tgl Eksekusi *</label>
                         <input type="date" id="ed_tgl" value="${escapeHtml(job.tgl_pelaksanaan || '')}" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500" required>
                     </div>
                     <div>
-                        <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Jam Req${job.kategori === 'Crane Truck' ? ' *' : ''}</label>
+                        <label class="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Jam Eksekusi${job.kategori === 'Crane Truck' ? ' *' : ''}</label>
                         <input type="time" id="ed_jam" value="${escapeHtml(job.jam_pelaksanaan || '')}" class="w-full border border-slate-300 rounded-sm px-2 py-1 text-[11px] focus:outline-none focus:border-cyan-500" ${job.kategori === 'Crane Truck' ? 'required' : ''}>
                     </div>
                 </div>
@@ -1065,8 +1065,8 @@
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                    <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">Tgl Pelaksanaan</label><input type="date" id="edit_tgl" value="${job.tgl_pelaksanaan}" class="w-full border border-slate-300 rounded-sm px-1.5 py-1 text-xs focus:outline-none focus:border-cyan-500" required></div>
-                    <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">Jam Req</label><input type="time" id="edit_jam" value="${job.jam_pelaksanaan || ''}" class="w-full border border-slate-300 rounded-sm px-1.5 py-1 text-xs focus:outline-none focus:border-cyan-500" ${job.kategori==='Crane Truck'?'required':''}></div>
+                    <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">Tgl Eksekusi</label><input type="date" id="edit_tgl" value="${job.tgl_pelaksanaan}" class="w-full border border-slate-300 rounded-sm px-1.5 py-1 text-xs focus:outline-none focus:border-cyan-500" required></div>
+                    <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">Jam Eksekusi</label><input type="time" id="edit_jam" value="${job.jam_pelaksanaan || ''}" class="w-full border border-slate-300 rounded-sm px-1.5 py-1 text-xs focus:outline-none focus:border-cyan-500" ${job.kategori==='Crane Truck'?'required':''}></div>
                 </div>
                 ${job.kategori !== 'Big Crane' ? `
                 <div class="grid grid-cols-2 gap-2">

@@ -1282,8 +1282,8 @@
 - *DEPARTEMEN :* ${job.departemen || '-'}
 - *SECTION :* ${job.section || '-'}
 - *KONTAK WA :* ${job.no_wa || '-'}
-- *TGL PELAKSANAAN :* ${formatDisplayDate(job.tgl_pelaksanaan)}
-- *JAM PELAKSANAAN :* ${job.jam_pelaksanaan || '-'}
+- *TGL EKSEKUSI :* ${formatDisplayDate(job.tgl_pelaksanaan)}
+- *JAM EKSEKUSI :* ${job.jam_pelaksanaan || '-'}
 - *DURASI JOB :* ${job.durasi_request || '-'}
 - *LOKASI ANGKAT/ANGKUT :* ${job.lokasi_angkat || '-'}
 - *LOKASI TUJUAN :* ${job.lokasi_tujuan || '-'}
