@@ -307,8 +307,10 @@
 
     async function handleSignup(e) {
         e.preventDefault();
-        const users = getUsers(); const nrp = document.getElementById('regNrp').value.trim().toUpperCase();
-        if (users.find(u => (u.nrp || '').toUpperCase() === nrp)) return showToast('NRP terdaftar!', 'error');
+        const users = getUsers();
+        const nrp = document.getElementById('regNrp').value.trim().toUpperCase();
+        if (!nrp) return showToast('NRP wajib diisi!', 'error');
+        if (users.find(u => (u.nrp || '').toUpperCase() === nrp)) return showToast('NRP sudah terdaftar!', 'error');
 
         const perusahaanVal = resolveMasterValue('regPerusahaan', 'regPerusahaanOther', 'perusahaan');
         const deptVal = resolveMasterValue('regDepartemen', 'regDepartemenOther', 'departemen');
@@ -318,6 +320,11 @@
             return showToast('Mohon lengkapi data Perusahaan, Departemen, dan Section!', 'error');
         }
 
+        const pwd = document.getElementById('regPwd').value || '';
+        if (pwd.length < 3) {
+            return showToast('Password minimal 3 karakter!', 'error');
+        }
+
         const newUserPayload = {
             nrp: nrp, 
             nama_lengkap: document.getElementById('regName').value.trim().toUpperCase(), 
@@ -325,30 +332,86 @@
             perusahaan: perusahaanVal, 
             departemen: deptVal,
             section: sectionVal, 
-            no_wa: document.getElementById('regWa').value,
-            password_hash: document.getElementById('regPwd').value, 
+            no_wa: document.getElementById('regWa').value.trim(),
+            password_hash: pwd, 
             role: 'USER', 
             status_akun: 'ACTIVE'
         };
 
+        let createdUser = null;
         if (SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
             try {
-                await fetch(`${SUPABASE_URL}/rest/v1/users?on_conflict=nrp`, {
+                let rpcMissing = false;
+                const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/register_portal_user`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'apikey': SUPABASE_KEY,
-                        'Authorization': `Bearer ${SUPABASE_KEY}`,
-                        'Prefer': 'resolution=merge-duplicates,return=minimal'
+                        'Authorization': `Bearer ${SUPABASE_KEY}`
                     },
-                    body: JSON.stringify(newUserPayload)
+                    body: JSON.stringify({
+                        p_nrp: newUserPayload.nrp,
+                        p_nama_lengkap: newUserPayload.nama_lengkap,
+                        p_jabatan: newUserPayload.jabatan,
+                        p_perusahaan: newUserPayload.perusahaan,
+                        p_departemen: newUserPayload.departemen,
+                        p_section: newUserPayload.section,
+                        p_no_wa: newUserPayload.no_wa,
+                        p_password: newUserPayload.password_hash
+                    })
                 });
-            } catch (err) { console.warn('Signup sync error:', err); }
+
+                if (rpcRes.ok) {
+                    const rpcData = await rpcRes.json().catch(() => null);
+                    if (rpcData && rpcData.ok === true) {
+                        createdUser = rpcData.user || newUserPayload;
+                    } else {
+                        return showToast((rpcData && rpcData.message) || 'Pendaftaran akun gagal!', 'error');
+                    }
+                } else if (rpcRes.status === 404) {
+                    rpcMissing = true;
+                } else {
+                    const errBody = await rpcRes.text().catch(() => '');
+                    if (errBody.includes('PGRST202') || errBody.toLowerCase().includes('register_portal_user')) {
+                        rpcMissing = true;
+                    } else {
+                        return showToast('Gagal mendaftarkan akun ke server. Coba lagi.', 'error');
+                    }
+                }
+
+                // Fallback INSERT murni (tanpa on_conflict / upsert) bila RPC belum terpasang
+                if (rpcMissing) {
+                    const insRes = await fetch(`${SUPABASE_URL}/rest/v1/users`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': SUPABASE_KEY,
+                            'Authorization': `Bearer ${SUPABASE_KEY}`,
+                            'Prefer': 'return=minimal'
+                        },
+                        body: JSON.stringify(newUserPayload)
+                    });
+                    if (!insRes.ok) {
+                        const errJson = await insRes.json().catch(() => ({}));
+                        if (insRes.status === 409 || String(errJson.code || '') === '23505') {
+                            return showToast('NRP sudah terdaftar! Silakan login atau hubungi Admin.', 'error');
+                        }
+                        return showToast(`Pendaftaran gagal disimpan ke server: ${errJson.message || 'HTTP ' + insRes.status}`, 'error');
+                    }
+                    createdUser = newUserPayload;
+                }
+            } catch (err) {
+                console.warn('Signup sync error:', err);
+                return showToast('Gagal terhubung ke server. Periksa koneksi internet Anda.', 'error');
+            }
+        } else {
+            createdUser = newUserPayload;
         }
 
-        const safeLocalUser = { ...newUserPayload };
+        const safeLocalUser = { ...(createdUser || newUserPayload) };
         delete safeLocalUser.password_hash;
-        users.push(safeLocalUser); saveUsers(users); 
+        users.push(safeLocalUser);
+        saveUsers(users);
         
         document.getElementById('successRegMsg').innerText = "Silakan masuk dengan akun Anda.";
         const m = document.getElementById('successRegModal');

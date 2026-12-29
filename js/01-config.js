@@ -129,7 +129,7 @@
        PROTEKSI ANTI-ZOMBIE DATA & CACHE VERSIONING OTOMATIS
        Membersihkan sisa orderan lama yang sudah terhapus di HP orang lain
        ======================================================== */
-    const APP_BUILD_VERSION = '2026.12.29-v1';
+    const APP_BUILD_VERSION = '2026.12.29-v2';
     (function purgeStaleZombieCache() {
         try {
             const currentVer = localStorage.getItem('lifting_app_version');
