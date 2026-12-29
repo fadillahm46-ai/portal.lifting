@@ -191,43 +191,7 @@
         }
     }
 
-    /* Notifikasi Mengambang (In-App Heads-Up Banner) Gelap Elegan */
-    let inAppBannerTimer = null;
-    function showInAppFloatingBanner(title, message, jobData = null) {
-        const banner = document.getElementById('inAppFloatingBanner');
-        if (!banner) return;
-
-        const titleEl = document.getElementById('inAppBannerTitle');
-        const descEl = document.getElementById('inAppBannerDesc');
-        const actionBtn = document.getElementById('inAppBannerAction');
-
-        if (titleEl) titleEl.innerText = title;
-        if (descEl) descEl.innerText = message;
-
-        if (actionBtn) {
-            if (jobData && jobData.no_wo) {
-                actionBtn.classList.remove('hidden');
-                actionBtn.onclick = () => {
-                    hideInAppFloatingBanner();
-                    viewJobDetail(jobData.no_wo);
-                };
-            } else {
-                actionBtn.classList.add('hidden');
-            }
-        }
-
-        banner.classList.remove('hidden');
-        requestAnimationFrame(() => {
-            banner.classList.remove('-translate-y-12', 'opacity-0');
-            banner.classList.add('translate-y-0', 'opacity-100');
-        });
-
-        if (inAppBannerTimer) clearTimeout(inAppBannerTimer);
-        inAppBannerTimer = setTimeout(() => {
-            hideInAppFloatingBanner();
-        }, 6000);
-    }
-
+    /* Notifikasi Mengambang (In-App Heads-Up Banner) */
     function hideInAppFloatingBanner() {
         const banner = document.getElementById('inAppFloatingBanner');
         if (!banner) return;
@@ -386,7 +350,7 @@
                 listEl.innerHTML = `<div class="p-4 text-center text-slate-400 italic text-[11px]">Semua orderan sudah dibuka</div>`;
             } else {
                 listEl.innerHTML = unread.map(o => `
-                    <div onclick="viewJobDetail('${escapeHtml(o.no_wo)}'); toggleNotifDropdown(false);" class="p-2.5 hover:bg-cyan-50 cursor-pointer flex items-start gap-2 border-b border-slate-100 transition-colors">
+                    <div onclick="viewJobDetail('${escapeJsAttr(o.no_wo)}'); toggleNotifDropdown(false);" class="p-2.5 hover:bg-cyan-50 cursor-pointer flex items-start gap-2 border-b border-slate-100 transition-colors">
                         <span class="w-2 h-2 rounded-full bg-rose-500 mt-1 shrink-0 animate-ping"></span>
                         <div class="flex-1 min-w-0">
                             <div class="flex justify-between items-center text-[10px] font-bold">

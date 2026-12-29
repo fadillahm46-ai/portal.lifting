@@ -66,6 +66,18 @@ CREATE POLICY "Allow portal read write p2h_logs"
     USING (true)
     WITH CHECK (true);
 
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.p2h_logs TO anon, authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
+
+DO $$
+BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.p2h_logs;
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+    WHEN undefined_object THEN NULL;
+END $$;
+
 -- 5. Akun Default PE (Plant Engineer) - Hanya melihat riwayat P2H Tools yang sudah APPROVED
 --    Login: NRP = PE, Password = PE123 (otomatis ter-hash bcrypt oleh trigger trg_hash_user_password jika hardening aktif)
 INSERT INTO public.users (nrp, nama_lengkap, jabatan, perusahaan, departemen, section, no_wa, password_hash, role, status_akun)

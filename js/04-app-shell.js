@@ -544,6 +544,13 @@
                                 <i class="fa-solid fa-lock text-slate-500"></i> Ubah Kata Sandi
                             </div>
                             <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-1">Kata Sandi Lama</label>
+                                <div class="relative">
+                                    <input type="password" id="profOldPwd" class="w-full border border-slate-300 rounded-md px-3 py-2 pr-8 text-xs focus:outline-none focus:border-cyan-500" required>
+                                    <i id="toggleProfOldPwd" class="fa-regular fa-eye absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer pwd-toggle text-[10px]" onclick="togglePassword('profOldPwd', 'toggleProfOldPwd')"></i>
+                                </div>
+                            </div>
+                            <div>
                                 <label class="block text-[10px] font-bold text-slate-500 mb-1">Kata Sandi Baru</label>
                                 <div class="relative">
                                     <input type="password" id="profPwd1" class="w-full border border-slate-300 rounded-md px-3 py-2 pr-8 text-xs focus:outline-none focus:border-cyan-500" required>

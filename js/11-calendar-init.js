@@ -140,7 +140,7 @@
             content = `<div class="flex flex-col items-center justify-center p-6 text-center"><i class="fa-regular fa-calendar-xmark text-4xl text-slate-300 mb-2"></i><p class="text-slate-500 font-medium text-[11px]">Jadwal Kosong</p><p class="text-slate-400 text-[9px] mt-1">Tidak ada jadwal aktif Big Crane untuk tanggal ini.</p></div>`;
         } else {
             content = `<div class="space-y-2">` + jobs.map(j => `
-                <div onclick="document.getElementById('dayJobsModal').classList.add('hidden'); viewJobDetail('${j.no_wo}');" class="bg-white border border-slate-200 rounded-md p-2.5 shadow-2xs hover:border-cyan-400 cursor-pointer transition-colors">
+                <div onclick="document.getElementById('dayJobsModal').classList.add('hidden'); viewJobDetail('${escapeJsAttr(j.no_wo)}');" class="bg-white border border-slate-200 rounded-md p-2.5 shadow-2xs hover:border-cyan-400 cursor-pointer transition-colors">
                     <div class="flex items-center justify-between gap-2 mb-1">
                         <span class="font-mono text-[10px] font-bold ${getWoColorClass(j, 'text-cyan-700')}">${j.no_wo}</span>
                         <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 uppercase">${j.status}</span>

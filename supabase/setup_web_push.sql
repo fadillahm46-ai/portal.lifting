@@ -52,6 +52,10 @@ CREATE POLICY "Allow anon upsert push_subscriptions"
     USING (true)
     WITH CHECK (true);
 
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.push_subscriptions TO anon, authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
+
 -- 5. Fungsi Trigger Hemat Kuota untuk Tabel `orders`
 --    HANYA menembak Edge Function saat:
 --    - INSERT (order baru masuk), ATAU

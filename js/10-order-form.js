@@ -572,7 +572,7 @@
                 <div class="font-bold text-cyan-900 text-[11px] mb-0.5 uppercase">${escapeHtml(job.nama_pemohon)}</div>
                 <div class="text-[10px] text-cyan-800 flex items-center gap-1 mb-0.5">
                     <i class="fa-brands fa-whatsapp w-3 text-center"></i> ${escapeHtml(job.no_wa)} 
-                    <span onclick="copyText('${escapeHtml(job.no_wa)}', 'Nomor WA')" class="cursor-pointer ml-1 bg-white border border-cyan-200 rounded-sm px-1 py-0.5 hover:bg-cyan-100 shadow-sm"><i class="fa-regular fa-copy text-[8px]"></i></span>
+                    <span onclick="copyText('${escapeJsAttr(job.no_wa)}', 'Nomor WA')" class="cursor-pointer ml-1 bg-white border border-cyan-200 rounded-sm px-1 py-0.5 hover:bg-cyan-100 shadow-sm"><i class="fa-regular fa-copy text-[8px]"></i></span>
                 </div>
                 <div class="text-[9px] text-cyan-700 flex items-center gap-1 uppercase"><i class="fa-regular fa-building w-3 text-center"></i> <span class="font-semibold">${escapeHtml(job.perusahaan || '-')}</span> - ${escapeHtml(job.departemen || '-')} - ${escapeHtml(job.section || 'N/A')}</div>
             </div>
@@ -640,7 +640,7 @@
             
             ${(() => {
                 const curRole = String((currentUser && currentUser.role) || '').toUpperCase().trim();
-                const safeWo = escapeHtml(job.no_wo);
+                const safeWo = escapeJsAttr(job.no_wo);
                 const btnBase = 'font-bold py-2 px-2 rounded-md text-[11px] flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer whitespace-nowrap';
                 const btnHapus = `<button type="button" id="btnDetailHapus" onclick="document.getElementById('detailJobModal').classList.add('hidden'); confirmHapusOrder('${safeWo}');" class="${btnBase} bg-red-600 hover:bg-red-700 text-white" title="Hapus Order"><i class="fa-solid fa-trash"></i> Hapus</button>`;
                 const btnEdit = `<button type="button" id="btnDetailEdit" onclick="openEditUserOrderDetail('${safeWo}')" class="${btnBase} bg-amber-500 hover:bg-amber-600 text-white" title="Edit Detail Order User"><i class="fa-solid fa-pen-to-square"></i> Edit</button>`;
@@ -676,13 +676,14 @@
         if (!job) return;
         const m = getMasterData();
         const safeWo = escapeHtml(job.no_wo);
+        const safeWoJs = escapeJsAttr(job.no_wo);
         const durRaw = String(job.durasi_request || '').trim();
         const durMatch = durRaw.match(/^\s*([0-9]+(?:[.,][0-9]+)?)\s*(JAM|HARI)?/i);
         const durNum = durMatch ? durMatch[1].replace(',', '.') : '';
         const durUnit = (durMatch && durMatch[2]) ? durMatch[2].toUpperCase() : (job.kategori === 'Big Crane' ? 'HARI' : 'JAM');
 
         document.getElementById('detailJobContent').innerHTML = `
-            <form onsubmit="saveEditUserOrderDetail(event, '${safeWo}')" class="space-y-2.5">
+            <form onsubmit="saveEditUserOrderDetail(event, '${safeWoJs}')" class="space-y-2.5">
                 <div class="bg-amber-50 border border-amber-200 rounded-sm p-2 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                         <div class="text-[8px] font-bold text-amber-700 uppercase">Edit Detail Order User</div>
@@ -765,7 +766,7 @@
                 </div>
 
                 <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200">
-                    <button type="button" onclick="viewJobDetail('${safeWo}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-md text-[11px] transition-colors cursor-pointer">Batal</button>
+                    <button type="button" onclick="viewJobDetail('${safeWoJs}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-md text-[11px] transition-colors cursor-pointer">Batal</button>
                     <button type="submit" id="btnSaveUserOrderDetail" class="bg-[#0891b2] hover:bg-cyan-700 text-white font-bold py-2 rounded-md text-[11px] shadow-sm transition-colors cursor-pointer">Simpan</button>
                 </div>
             </form>
@@ -882,9 +883,9 @@
         const isBase64 = safeUrl.startsWith('data:image');
         container.innerHTML = `
             <div class="flex flex-col items-center gap-1.5 w-full">
-                <img src="${escapeHtml(safeUrl)}" alt="Foto ${escapeHtml(no_wo)}" class="max-h-48 max-w-full rounded border border-slate-200 object-contain shadow-xs cursor-zoom-in hover:opacity-95 transition-opacity" onclick="openImageViewer('${escapeHtml(safeUrl)}')">
+                <img src="${escapeHtml(safeUrl)}" alt="Foto ${escapeHtml(no_wo)}" class="max-h-48 max-w-full rounded border border-slate-200 object-contain shadow-xs cursor-zoom-in hover:opacity-95 transition-opacity" onclick="openImageViewer('${escapeJsAttr(safeUrl)}')">
                 <div class="flex gap-2">
-                    <button type="button" onclick="openImageViewer('${escapeHtml(safeUrl)}')" class="text-[9px] text-cyan-600 hover:text-cyan-800 font-semibold underline flex items-center gap-1 cursor-pointer">
+                    <button type="button" onclick="openImageViewer('${escapeJsAttr(safeUrl)}')" class="text-[9px] text-cyan-600 hover:text-cyan-800 font-semibold underline flex items-center gap-1 cursor-pointer">
                         <i class="fa-solid fa-magnifying-glass-plus"></i> Perbesar
                     </button>
                     ${!isBase64 ? `
@@ -970,7 +971,7 @@
                     <span class="text-[9px] text-slate-500">
                         Foto tidak dapat dimuat (Waktu tunggu habis atau server sibuk).
                     </span>
-                    <button type="button" onclick="fetchOrderPhotoFromDrive('${targetWo}')" class="text-[9px] text-cyan-600 hover:underline font-bold mt-1 flex items-center gap-1">
+                    <button type="button" onclick="fetchOrderPhotoFromDrive('${escapeJsAttr(targetWo)}')" class="text-[9px] text-cyan-600 hover:underline font-bold mt-1 flex items-center gap-1">
                         <i class="fa-solid fa-rotate-right"></i> Coba Muat Ulang
                     </button>
                 </div>
@@ -1049,7 +1050,7 @@
         const canCancelJob = (curRole === 'ADMIN' || curRole === 'GL') && jobStatusUpper !== 'COMPLETED' && jobStatusUpper !== 'CANCELED';
 
         document.getElementById('editJobContent').innerHTML = `
-            <form onsubmit="saveAdminEditJob(event, '${wo}')" class="space-y-2">
+            <form onsubmit="saveAdminEditJob(event, '${escapeJsAttr(wo)}')" class="space-y-2">
                 <div class="bg-cyan-50 border border-cyan-100 p-2 rounded-sm mb-2 flex items-center justify-between">
                     <div>
                         <div class="text-[8px] text-cyan-600 font-bold uppercase">No WO & Perusahaan</div>
@@ -1108,8 +1109,8 @@
                 ${aktualHtml}
                 
                 <div id="editJobFooterBtns" class="flex gap-1.5 mt-3 pt-2 border-t border-slate-200">
-                    ${curRole === 'ADMIN' ? `<button type="button" id="btnEditJobHapus" onclick="confirmHapusOrder('${escapeHtml(job.no_wo)}')" class="bg-red-50 hover:bg-red-100 text-red-600 font-bold px-2.5 py-1.5 rounded-sm text-[11px] whitespace-nowrap transition-colors border-0 cursor-pointer" title="Hapus Order"><i class="fa-solid fa-trash"></i> Hapus</button>` : ''}
-                    ${canCancelJob ? `<button type="button" id="btnEditJobCancel" onclick="initiateAdminCancelJob('${escapeHtml(job.no_wo)}')" title="Batalkan Job" class="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-bold ${curRole === 'ADMIN' ? 'px-2.5' : 'px-3'} py-1.5 rounded-sm text-[11px] whitespace-nowrap transition-colors cursor-pointer"><i class="fa-solid fa-ban"></i> Cancel</button>` : ''}
+                    ${curRole === 'ADMIN' ? `<button type="button" id="btnEditJobHapus" onclick="confirmHapusOrder('${escapeJsAttr(job.no_wo)}')" class="bg-red-50 hover:bg-red-100 text-red-600 font-bold px-2.5 py-1.5 rounded-sm text-[11px] whitespace-nowrap transition-colors border-0 cursor-pointer" title="Hapus Order"><i class="fa-solid fa-trash"></i> Hapus</button>` : ''}
+                    ${canCancelJob ? `<button type="button" id="btnEditJobCancel" onclick="initiateAdminCancelJob('${escapeJsAttr(job.no_wo)}')" title="Batalkan Job" class="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-bold ${curRole === 'ADMIN' ? 'px-2.5' : 'px-3'} py-1.5 rounded-sm text-[11px] whitespace-nowrap transition-colors cursor-pointer"><i class="fa-solid fa-ban"></i> Cancel</button>` : ''}
                     <button type="submit" id="btnEditJobSave" class="flex-1 bg-[#0891b2] hover:bg-cyan-700 text-white font-bold py-1.5 px-2.5 rounded-sm text-[11px] whitespace-nowrap transition-colors shadow-sm cursor-pointer">${job.status === 'COMPLETED' ? 'Simpan Revisi' : 'Simpan & Validasi'}</button>
                 </div>
             </form>

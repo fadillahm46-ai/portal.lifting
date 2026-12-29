@@ -422,6 +422,9 @@
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, handleRealtimeUsersChange)
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'master_data' }, handleRealtimeMasterChange)
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'unit_status' }, handleRealtimeUnitStatusChange)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'p2h_logs' }, (payload) => {
+                    if (typeof handleRealtimeP2hChange === 'function') handleRealtimeP2hChange(payload);
+                })
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'company_status' }, (payload) => {
                     try {
                         const rec = payload.new;
@@ -742,11 +745,6 @@
         return querySucceeded ? fetchedOrders : null;
     }
 
-    async function fetchAllOrdersFromSupabase(daysWindow = INITIAL_ORDER_WINDOW_DAYS) {
-        const startDate = getPastDateISO(daysWindow);
-        return fetchOrdersWindowFromSupabase({ startDate, includeActive: true });
-    }
-
     // On-Demand Archive Loader: Tarik data lama HANYA saat user memilih filter tanggal sebelum batas cache
     async function ensureOrdersDateRangeLoaded(requestedStartDate) {
         if (!requestedStartDate || !SUPABASE_KEY || SUPABASE_KEY.includes('PASTE_KUNCI')) return;
@@ -1023,6 +1021,10 @@
                 }
             }
 
+            if (isLoggedIn && ['ADMIN', 'GL', 'PE'].includes(currentRole) && typeof fetchP2hLogsForApproval === 'function') {
+                fetchP2hLogsForApproval(isManual);
+            }
+
             if(isManual) { 
                 showToast("Data berhasil disinkronkan!", "success"); 
                 scheduleReRender(false); 
@@ -1038,16 +1040,6 @@
         } finally {
             isFetchingSupabase = false;
         }
-    }
-
-    async function syncToSupabase(orders) {
-        // Peniadaan bulk-upsert agar tidak membangkitkan kembali data yang telah dihapus di Supabase
-        return;
-    }
-
-    async function syncUsersToSupabase(users) {
-        // Dinonaktifkan agar mutasi user dilakukan per-baris secara aman tanpa bulk-upsert
-        return;
     }
 
     async function syncMasterToSupabase(data) {

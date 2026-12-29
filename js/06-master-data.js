@@ -86,10 +86,10 @@
                                 <td class="px-2 py-2 text-center"><span class="${u.status_akun === 'ACTIVE' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-red-50 text-red-600 border-red-200'} border px-1.5 py-0.5 rounded text-[9px] font-bold">${escapeHtml(u.status_akun)}</span></td>
                                 <td class="px-2 py-2 text-center">
                                     <div class="flex items-center justify-center gap-1">
-                                        <button type="button" onclick="openEditUserModal('${escapeHtml(u.nrp)}')" class="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded text-[9px] font-semibold cursor-pointer" title="Edit Akun"><i class="fa-solid fa-pen-to-square"></i></button>
-                                        <button onclick="openResetPasswordModal('${escapeHtml(u.nrp)}')" class="bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 px-1.5 py-0.5 rounded text-[9px] font-semibold cursor-pointer" title="Reset Sandi"><i class="fa-solid fa-key"></i></button>
-                                        <button onclick="toggleUserStatus('${escapeHtml(u.nrp)}')" class="bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded text-[9px] font-semibold cursor-pointer" title="Ubah Status Aktif"><i class="fa-solid fa-power-off"></i></button>
-                                        <button onclick="deleteUserAccount('${escapeHtml(u.nrp)}')" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-1.5 py-0.5 rounded text-[9px] font-semibold cursor-pointer" title="Hapus User"><i class="fa-solid fa-trash"></i></button>
+                                        <button type="button" onclick="openEditUserModal('${escapeJsAttr(u.nrp)}')" class="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded text-[9px] font-semibold cursor-pointer" title="Edit Akun"><i class="fa-solid fa-pen-to-square"></i></button>
+                                        <button onclick="openResetPasswordModal('${escapeJsAttr(u.nrp)}')" class="bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 px-1.5 py-0.5 rounded text-[9px] font-semibold cursor-pointer" title="Reset Sandi"><i class="fa-solid fa-key"></i></button>
+                                        <button onclick="toggleUserStatus('${escapeJsAttr(u.nrp)}')" class="bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded text-[9px] font-semibold cursor-pointer" title="Ubah Status Aktif"><i class="fa-solid fa-power-off"></i></button>
+                                        <button onclick="deleteUserAccount('${escapeJsAttr(u.nrp)}')" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-1.5 py-0.5 rounded text-[9px] font-semibold cursor-pointer" title="Hapus User"><i class="fa-solid fa-trash"></i></button>
                                     </div>
                                 </td>
                             </tr>`).join('');
@@ -254,7 +254,7 @@
                                 <span class="font-bold text-slate-800 text-[11px] truncate" title="${escapeHtml(item)}">${escapeHtml(item)}</span>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
-                                <select onchange="setCompanyWoColor('${escapeHtml(item)}', this.value)" class="text-[9px] font-bold rounded px-1.5 py-1 border ${isRed ? 'border-red-300 bg-white text-red-600' : 'border-cyan-200 bg-white text-cyan-700'} cursor-pointer outline-none shadow-2xs" title="Ubah warna No WO untuk ${escapeHtml(item)}">
+                                <select onchange="setCompanyWoColor('${escapeJsAttr(item)}', this.value)" class="text-[9px] font-bold rounded px-1.5 py-1 border ${isRed ? 'border-red-300 bg-white text-red-600' : 'border-cyan-200 bg-white text-cyan-700'} cursor-pointer outline-none shadow-2xs" title="Ubah warna No WO untuk ${escapeHtml(item)}">
                                     <option value="biru" ${!isRed ? 'selected' : ''}>🔵 Biru</option>
                                     <option value="merah" ${isRed ? 'selected' : ''}>🔴 Merah</option>
                                 </select>
@@ -319,9 +319,6 @@
                         <i class="fa-solid fa-screwdriver-wrench text-amber-600"></i>
                         Standar P2H Tools &amp; Qty untuk tipe unit <strong class="text-cyan-800">${escapeHtml(activeCatLabel)}</strong> (Form PPA-F-PLANT-171d).
                     </span>
-                    <button type="button" onclick="resetDefaultP2hTools()" class="bg-white hover:bg-amber-100 text-amber-700 border border-amber-300 font-bold px-2.5 py-1 rounded text-[10px] shrink-0 cursor-pointer transition-colors">
-                        <i class="fa-solid fa-rotate-left mr-1"></i> Reset Default (${escapeHtml(activeCatLabel)})
-                    </button>
                 </div>
                 <form onsubmit="addP2hToolItem(event)" class="flex flex-col sm:flex-row gap-2">
                     <input type="text" id="newP2hToolName" placeholder="Tambah tool ${escapeHtml(activeCatLabel)} (misal: Shackle 8 ton)..." class="flex-1 border border-slate-300 rounded px-2.5 py-1.5 text-xs outline-none focus:border-cyan-500" required>
@@ -334,7 +331,7 @@
                     <table class="w-full text-left border-collapse">
                         <thead class="bg-slate-100 text-slate-600 text-[10px] border-b border-slate-200 uppercase">
                             <tr>
-                                <th class="px-2 py-2 text-center w-10">No</th>
+                                <th class="px-2 py-2 text-center w-14">No</th>
                                 <th class="px-2 py-2">Nama Tools (${escapeHtml(activeCatLabel)})</th>
                                 <th class="px-2 py-2 w-24 text-center">Qty Std</th>
                                 <th class="px-2 py-2 w-24 text-center">Aksi</th>
@@ -342,13 +339,18 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100 text-[11px]">
                             ${tools.length === 0 ? `<tr><td colspan="4" class="p-4 text-center text-slate-400 italic">Belum ada daftar tools P2H untuk ${escapeHtml(activeCatLabel)}.</td></tr>` : tools.map((t, idx) => `
-                            <tr class="hover:bg-slate-50 transition-colors">
-                                <td class="px-2 py-1.5 text-center font-bold text-slate-500">${idx + 1}</td>
-                                <td class="px-2 py-1.5">
-                                    <input type="text" id="p2h_tool_name_${idx}" value="${escapeHtml(t.name || '')}" class="w-full border border-slate-200 focus:border-cyan-500 rounded px-2 py-1 text-xs font-semibold text-slate-800 outline-none bg-white">
+                            <tr data-p2h-idx="${idx}" draggable="true" ondragstart="handleP2hToolDragStart(event, ${idx})" ondragover="handleP2hToolDragOver(event, ${idx})" ondragleave="handleP2hToolDragLeave(event)" ondrop="handleP2hToolDrop(event, ${idx})" ondragend="handleP2hToolDragEnd(event)" class="p2h-tool-row hover:bg-slate-50 transition-colors cursor-grab active:cursor-grabbing">
+                                <td class="px-2 py-1.5 text-center">
+                                    <span class="inline-flex items-center justify-center gap-1.5 select-none text-slate-400 hover:text-cyan-600" title="Tarik (drag) ke atas/bawah untuk mengubah urutan">
+                                        <i class="fa-solid fa-grip-vertical text-[10px]"></i>
+                                        <span class="font-bold text-slate-500">${idx + 1}</span>
+                                    </span>
                                 </td>
                                 <td class="px-2 py-1.5">
-                                    <input type="text" id="p2h_tool_qty_${idx}" value="${escapeHtml(t.qty_std || '')}" placeholder="-" class="w-full border border-slate-200 focus:border-cyan-500 rounded px-2 py-1 text-xs font-bold text-center text-cyan-700 outline-none bg-white">
+                                    <input type="text" id="p2h_tool_name_${idx}" value="${escapeHtml(t.name || '')}" onfocus="this.closest('tr')?.setAttribute('draggable','false')" onblur="this.closest('tr')?.setAttribute('draggable','true')" class="w-full border border-slate-200 focus:border-cyan-500 rounded px-2 py-1 text-xs font-semibold text-slate-800 outline-none bg-white cursor-text">
+                                </td>
+                                <td class="px-2 py-1.5">
+                                    <input type="text" id="p2h_tool_qty_${idx}" value="${escapeHtml(t.qty_std || '')}" placeholder="-" onfocus="this.closest('tr')?.setAttribute('draggable','false')" onblur="this.closest('tr')?.setAttribute('draggable','true')" class="w-full border border-slate-200 focus:border-cyan-500 rounded px-2 py-1 text-xs font-bold text-center text-cyan-700 outline-none bg-white cursor-text">
                                 </td>
                                 <td class="px-2 py-1.5 text-center">
                                     <div class="flex items-center justify-center gap-1">
@@ -464,16 +466,102 @@
         renderApp(true);
     }
 
-    function resetDefaultP2hTools() {
-        const catLabel = getP2hCategoryLabel(currentP2hToolCategory);
-        openCustomConfirm(`Reset P2H Tools (${catLabel})`, `Kembalikan daftar tools ${catLabel} ke 14 item standar PPA-F-PLANT-171d?`, () => {
-            const m = getMasterData();
-            m.p2h_tools = normalizeP2hToolsMap(m.p2h_tools);
-            m.p2h_tools[currentP2hToolCategory] = defaultP2hTools.map(t => ({ ...t }));
-            saveMasterData(m);
-            showToast(`Daftar P2H Tools ${catLabel} dikembalikan ke 14 item standar.`);
-            renderApp(true);
+    window._p2hDragFromIdx = null;
+    window._p2hDragInsertPos = 'before';
+
+    function clearP2hDragIndicators() {
+        document.querySelectorAll('.p2h-tool-row').forEach(row => {
+            row.classList.remove('border-t-2', 'border-t-cyan-500', 'border-b-2', 'border-b-cyan-500', 'bg-cyan-50/40', 'opacity-40');
         });
+    }
+
+    function handleP2hToolDragStart(e, idx) {
+        window._p2hDragFromIdx = idx;
+        if (e && e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            try { e.dataTransfer.setData('text/plain', String(idx)); } catch (err) {}
+        }
+        if (e && e.currentTarget) {
+            e.currentTarget.classList.add('opacity-40');
+        }
+    }
+
+    function handleP2hToolDragOver(e, idx) {
+        if (e) {
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        }
+        if (window._p2hDragFromIdx === null || window._p2hDragFromIdx === idx) return;
+        const row = e && e.currentTarget;
+        if (!row) return;
+        const rect = row.getBoundingClientRect();
+        const mid = rect.top + rect.height / 2;
+        const isBefore = e.clientY < mid;
+        window._p2hDragInsertPos = isBefore ? 'before' : 'after';
+
+        document.querySelectorAll('.p2h-tool-row').forEach(r => {
+            r.classList.remove('border-t-2', 'border-t-cyan-500', 'border-b-2', 'border-b-cyan-500', 'bg-cyan-50/40');
+        });
+        row.classList.add('bg-cyan-50/40', isBefore ? 'border-t-2' : 'border-b-2', isBefore ? 'border-t-cyan-500' : 'border-b-cyan-500');
+    }
+
+    function handleP2hToolDragLeave(e) {
+        const row = e && e.currentTarget;
+        if (row) {
+            row.classList.remove('border-t-2', 'border-t-cyan-500', 'border-b-2', 'border-b-cyan-500', 'bg-cyan-50/40');
+        }
+    }
+
+    function handleP2hToolDrop(e, targetIdx) {
+        if (e) e.preventDefault();
+        let fromIdx = window._p2hDragFromIdx;
+        if (fromIdx === null && e && e.dataTransfer) {
+            const raw = parseInt(e.dataTransfer.getData('text/plain'), 10);
+            if (!isNaN(raw)) fromIdx = raw;
+        }
+        const pos = window._p2hDragInsertPos || 'before';
+        clearP2hDragIndicators();
+        window._p2hDragFromIdx = null;
+        if (fromIdx === null || fromIdx === undefined || fromIdx === targetIdx) return;
+        reorderP2hToolItem(fromIdx, targetIdx, pos);
+    }
+
+    function handleP2hToolDragEnd() {
+        clearP2hDragIndicators();
+        window._p2hDragFromIdx = null;
+    }
+
+    function reorderP2hToolItem(fromIdx, targetIdx, position = 'before') {
+        const m = getMasterData();
+        m.p2h_tools = normalizeP2hToolsMap(m.p2h_tools);
+        const list = m.p2h_tools[currentP2hToolCategory];
+        if (!Array.isArray(list) || fromIdx < 0 || fromIdx >= list.length || targetIdx < 0 || targetIdx >= list.length || fromIdx === targetIdx) return;
+
+        // Sinkronkan nilai input yang sedang diedit agar tidak hilang saat urutan berubah
+        list.forEach((item, i) => {
+            const nameEl = document.getElementById(`p2h_tool_name_${i}`);
+            const qtyEl = document.getElementById(`p2h_tool_qty_${i}`);
+            if (item && nameEl && nameEl.value.trim()) {
+                list[i] = {
+                    name: nameEl.value.trim(),
+                    qty_std: qtyEl ? qtyEl.value.trim() : (item.qty_std || '')
+                };
+            }
+        });
+
+        const [moved] = list.splice(fromIdx, 1);
+        let dest = targetIdx;
+        if (position === 'after') dest += 1;
+        if (fromIdx < dest) dest -= 1;
+        dest = Math.max(0, Math.min(list.length, dest));
+        if (dest === fromIdx) {
+            list.splice(fromIdx, 0, moved);
+            return;
+        }
+        list.splice(dest, 0, moved);
+        m.p2h_tools[currentP2hToolCategory] = list;
+        saveMasterData(m);
+        renderApp(true);
     }
 
     function toggleP2hFeatureEnabled() {
@@ -978,6 +1066,27 @@
                     return;
                 }
 
+                if (newNrp !== origNrp) {
+                    const patchHeaders = {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': `Bearer ${SUPABASE_KEY}`,
+                        'Prefer': 'return=minimal'
+                    };
+                    await Promise.allSettled([
+                        fetch(`${SUPABASE_URL}/rest/v1/orders?nrp_pemohon=eq.${encodeURIComponent(origNrp)}`, {
+                            method: 'PATCH',
+                            headers: patchHeaders,
+                            body: JSON.stringify({ nrp_pemohon: newNrp })
+                        }),
+                        fetch(`${SUPABASE_URL}/rest/v1/p2h_logs?nrp_rigger=eq.${encodeURIComponent(origNrp)}`, {
+                            method: 'PATCH',
+                            headers: patchHeaders,
+                            body: JSON.stringify({ nrp_rigger: newNrp })
+                        })
+                    ]);
+                }
+
                 if (newPwd) {
                     let rpcOk = false;
                     try {
@@ -1016,6 +1125,38 @@
 
             users[idx] = { ...users[idx], ...updatedPayload };
             saveUsers(users);
+
+            if (newNrp !== origNrp) {
+                try {
+                    const ordersLocal = getOrders();
+                    let orderChanged = false;
+                    ordersLocal.forEach(o => {
+                        if (String(o.nrp_pemohon || '').toUpperCase().trim() === origNrp) {
+                            o.nrp_pemohon = newNrp;
+                            orderChanged = true;
+                        }
+                    });
+                    if (orderChanged) {
+                        window.globalOrdersCache = ordersLocal;
+                        saveOrders(ordersLocal);
+                    }
+                } catch (syncOrdErr) {}
+                try {
+                    const p2hRaw = JSON.parse(localStorage.getItem('lifting_p2h_history') || '[]');
+                    if (Array.isArray(p2hRaw)) {
+                        let p2hChanged = false;
+                        p2hRaw.forEach(r => {
+                            if (String(r.nrp_rigger || '').toUpperCase().trim() === origNrp) {
+                                r.nrp_rigger = newNrp;
+                                p2hChanged = true;
+                            }
+                        });
+                        if (p2hChanged) {
+                            localStorage.setItem('lifting_p2h_history', JSON.stringify(p2hRaw));
+                        }
+                    }
+                } catch (syncP2hErr) {}
+            }
 
             const editedSelf = String(curUser.nrp || '').toUpperCase().trim() === origNrp;
             if (editedSelf) {

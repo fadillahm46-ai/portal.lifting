@@ -129,18 +129,18 @@
                         <button onclick="openManpowerAction('${job.no_wo}', 'COMPLETED')" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-1.5 rounded-sm text-[11px] shadow-sm"><i class="fa-solid fa-check"></i> Close Job</button>
                         <button onclick="openManpowerAction('${job.no_wo}', 'PENDING')" class="flex-1 bg-orange-500 hover:bg-orange-600 text-white font-bold py-1.5 rounded-sm text-[11px] shadow-sm"><i class="fa-solid fa-pause"></i> Pending</button>
                         <button onclick="initiateCancelJob('${job.no_wo}')" class="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-1.5 rounded-sm text-[11px] shadow-sm"><i class="fa-solid fa-xmark"></i> Cancel</button>
-                        <button onclick="copyJobToWA('${job.no_wo}', false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-1.5 px-2 rounded-sm text-[11px] shadow-2xs flex items-center justify-center gap-1 transition-colors shrink-0 whitespace-nowrap" title="Salin Job">
+                        <button onclick="copyJobToWA('${escapeJsAttr(job.no_wo)}', false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-1.5 px-2 rounded-sm text-[11px] shadow-2xs flex items-center justify-center gap-1 transition-colors shrink-0 whitespace-nowrap" title="Salin Job">
                             <i class="fa-regular fa-copy text-[10px]"></i> Salin Job
                         </button>
                     ` : ''}
                     ${job.status === 'PENDING' ? `
                         <div class="text-[10px] text-orange-600 font-bold w-full text-center bg-orange-50 py-1.5 rounded-sm border border-orange-200 shadow-sm mb-1"><i class="fa-solid fa-clock mr-1"></i> Job Pending - Menunggu Validasi Lanjutan dari GL</div>
-                        <button onclick="copyJobToWA('${job.no_wo}', false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-1.5 px-2 rounded-sm text-[11px] shadow-2xs flex items-center justify-center gap-1 transition-colors shrink-0 whitespace-nowrap" title="Salin Job">
+                        <button onclick="copyJobToWA('${escapeJsAttr(job.no_wo)}', false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-1.5 px-2 rounded-sm text-[11px] shadow-2xs flex items-center justify-center gap-1 transition-colors shrink-0 whitespace-nowrap" title="Salin Job">
                             <i class="fa-regular fa-copy text-[10px]"></i> Salin Job
                         </button>
                     ` : ''}
                     ${(job.status === 'COMPLETED' || job.status === 'CANCELED') ? `
-                        <button onclick="copyJobToWA('${job.no_wo}', false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-1.5 px-2 rounded-sm text-[11px] shadow-2xs flex items-center justify-center gap-1 transition-colors shrink-0 whitespace-nowrap" title="Salin Job">
+                        <button onclick="copyJobToWA('${escapeJsAttr(job.no_wo)}', false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-1.5 px-2 rounded-sm text-[11px] shadow-2xs flex items-center justify-center gap-1 transition-colors shrink-0 whitespace-nowrap" title="Salin Job">
                             <i class="fa-regular fa-copy text-[10px]"></i> Salin Job
                         </button>
                     ` : ''}
@@ -170,10 +170,10 @@
                     <div class="text-[10px] text-slate-600 line-clamp-2 pt-0.5 border-t border-[#b4c7dc]/50">${escapeHtml(job.deskripsi || '-')}</div>
                 </div>
                 <div class="flex gap-2.5">
-                    <button type="button" onclick="handlePickupDecision('${job.no_wo}', true)" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-xs transition-colors shadow-sm flex items-center justify-center gap-1.5 cursor-pointer">
+                    <button type="button" onclick="handlePickupDecision('${escapeJsAttr(job.no_wo)}', true)" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-xs transition-colors shadow-sm flex items-center justify-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-check"></i> Ambil
                     </button>
-                    <button type="button" onclick="handlePickupDecision('${job.no_wo}', false)" class="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-2.5 rounded-lg text-xs transition-colors shadow-sm flex items-center justify-center gap-1.5 cursor-pointer">
+                    <button type="button" onclick="handlePickupDecision('${escapeJsAttr(job.no_wo)}', false)" class="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-2.5 rounded-lg text-xs transition-colors shadow-sm flex items-center justify-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-xmark"></i> Tidak
                     </button>
                 </div>

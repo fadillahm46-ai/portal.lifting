@@ -157,7 +157,7 @@
     }
 
     function normalizeP2hName(name) {
-        return String(name || '').toUpperCase().trim().replace(/\s+/g, ' ');
+        return String(name || '').toUpperCase().replace(/\./g, ' ').replace(/\s+/g, ' ').trim();
     }
 
     function normalizeP2hRecord(rec) {
@@ -494,7 +494,7 @@
 
     function isMissingP2hTableError(errObj) {
         const msg = String(errObj && (errObj.message || errObj.details || errObj.code) || '').toLowerCase();
-        return msg.includes('p2h_logs') || msg.includes('42p01') || msg.includes('does not exist');
+        return msg.includes('42p01') || msg.includes('does not exist') || msg.includes('could not find the table');
     }
 
     async function fetchP2hLogsFromSupabase(nrp, force = false) {
@@ -545,8 +545,9 @@
 
         try {
             const selectCols = hasP2hApprovalColsInDb ? P2H_FULL_SELECT_COLS : P2H_BASE_SELECT_COLS;
-            const glFilter = role === 'GL' && user.nama_lengkap
-                ? `nama_gl=ilike.${encodeURIComponent(user.nama_lengkap.trim())}&`
+            const glClean = normalizeP2hName(user.nama_lengkap);
+            const glFilter = role === 'GL' && glClean
+                ? `nama_gl=ilike.${encodeURIComponent(glClean.replace(/\s+/g, '*') + '*')}&`
                 : (role === 'PE' ? 'approval_status=eq.APPROVED&' : '');
             const limit = role === 'PE' ? 100 : (role === 'ADMIN' ? 60 : 40);
             let res = await fetch(`${SUPABASE_URL}/rest/v1/p2h_logs?${glFilter}select=${selectCols}&order=created_at.desc&limit=${limit}`, {
@@ -559,7 +560,15 @@
                 });
             }
             if (!res.ok) {
-                if (res.status === 404) hasP2hLogsTableInDb = false;
+                window._p2hApprovalFetchedKey = null;
+                if (res.status === 404) {
+                    hasP2hLogsTableInDb = false;
+                } else if (res.status === 401 || res.status === 403) {
+                    console.warn('Akses p2h_logs ditolak Supabase (HTTP ' + res.status + '). Jalankan GRANT SQL pada setup_p2h_tools.sql.');
+                    if (force && typeof showToast === 'function') {
+                        showToast('Akses tabel p2h_logs ditolak Supabase (401/403). Jalankan GRANT SQL pada setup_p2h_tools.sql di Supabase SQL Editor.', 'error');
+                    }
+                }
                 return;
             }
             const rows = await res.json();
@@ -575,10 +584,39 @@
                 if (currentTab === 'p2h') {
                     renderGlAdminP2hContainer();
                 }
+                if (typeof updateNotificationBadge === 'function') updateNotificationBadge();
+                if (force && typeof showToast === 'function') {
+                    showToast('Data P2H berhasil disinkronkan!', 'success');
+                }
             }
         } catch (e) {
             window._p2hApprovalFetchedKey = null;
         }
+    }
+
+    function handleRealtimeP2hChange(payload) {
+        try {
+            if (!payload) return;
+            const user = JSON.parse(localStorage.getItem('lifting_user')) || {};
+            const role = String(user.role || '').toUpperCase().trim();
+            if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+                if (payload.new && payload.new.p2h_code) {
+                    upsertRecordInAllP2hCaches(payload.new);
+                }
+            } else if (payload.eventType === 'DELETE') {
+                if (payload.old && payload.old.p2h_code) {
+                    removeRecordFromAllP2hCaches(payload.old.p2h_code, payload.old.nrp_rigger);
+                }
+            }
+            if (currentTab === 'p2h') {
+                if (['ADMIN', 'GL', 'PE'].includes(role)) {
+                    renderGlAdminP2hContainer();
+                } else if ((role === 'MANPOWER' || role === 'MP') && getP2hState().subTab === 'history') {
+                    renderMpP2hContainer();
+                }
+            }
+            if (typeof updateNotificationBadge === 'function') updateNotificationBadge();
+        } catch (e) {}
     }
 
     async function saveP2hRecordToSupabase(record) {
@@ -630,8 +668,12 @@
                         body: JSON.stringify(basePayload)
                     });
                 }
-                if (sbRes.status === 404) hasP2hLogsTableInDb = false;
-                return { ok: sbRes.ok };
+                if (!sbRes.ok) {
+                    const errBody = await sbRes.json().catch(() => null);
+                    if (sbRes.status === 404) hasP2hLogsTableInDb = false;
+                    return { ok: false, status: sbRes.status, error: errBody || { message: `HTTP ${sbRes.status}` } };
+                }
+                return { ok: true };
             }
         } catch (err) {
             return { ok: false, error: err };
@@ -1327,8 +1369,8 @@
             if (canAct) {
                 footer.classList.remove('hidden');
                 footer.innerHTML = `
-                    <button type="button" onclick="openRejectP2hModal('${escapeHtml(rec.p2h_code)}')" class="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 px-4 rounded-lg text-xs cursor-pointer shadow-xs">Reject</button>
-                    <button type="button" id="btnDetailApproveP2h_${escapeHtml(rec.p2h_code)}" onclick="approveP2hRecord('${escapeHtml(rec.p2h_code)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-lg text-xs cursor-pointer shadow-xs">Approve</button>
+                    <button type="button" onclick="openRejectP2hModal('${escapeJsAttr(rec.p2h_code)}')" class="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 px-4 rounded-lg text-xs cursor-pointer shadow-xs">Reject</button>
+                    <button type="button" id="btnDetailApproveP2h_${escapeHtml(rec.p2h_code)}" onclick="approveP2hRecord('${escapeJsAttr(rec.p2h_code)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-lg text-xs cursor-pointer shadow-xs">Approve</button>
                 `;
             } else {
                 footer.classList.add('hidden');
@@ -1442,7 +1484,14 @@
         try {
             // Simpan cepat ke cache lokal & Supabase terlebih dahulu agar proses submit instan
             upsertRecordInAllP2hCaches(record);
-            await saveP2hRecordToSupabase(record);
+            const saveRes = await saveP2hRecordToSupabase(record);
+
+            if (saveRes && !saveRes.ok && !saveRes.skipped) {
+                const errMsg = (saveRes.error && (saveRes.error.message || saveRes.error.code)) || `HTTP ${saveRes.status || 'ERR'}`;
+                showToast(`Gagal kirim P2H ke server: ${errMsg}. Pastikan GRANT tabel p2h_logs di Supabase sudah aktif.`, 'error');
+                renderMpP2hContainer();
+                return;
+            }
 
             // Reset form & arahkan ke tab Riwayat P2H
             const fresh = getDefaultP2hState();
@@ -1534,7 +1583,7 @@
                     <div class="text-[10px] text-slate-600 font-semibold">
                         Riwayat P2H milik <strong class="text-slate-800">${escapeHtml(user.nama_lengkap || '-')}</strong> (${escapeHtml(user.nrp || '-')})
                     </div>
-                    <button type="button" onclick="fetchP2hLogsFromSupabase('${escapeHtml(user.nrp || '')}', true)" class="bg-white hover:bg-cyan-50 border border-slate-300 text-cyan-700 font-bold px-2.5 py-1 rounded text-[10px] flex items-center gap-1 cursor-pointer shrink-0">
+                    <button type="button" onclick="fetchP2hLogsFromSupabase('${escapeJsAttr(user.nrp || '')}', true)" class="bg-white hover:bg-cyan-50 border border-slate-300 text-cyan-700 font-bold px-2.5 py-1 rounded text-[10px] flex items-center gap-1 cursor-pointer shrink-0">
                         <i class="fa-solid fa-rotate"></i> Sync
                     </button>
                 </div>
@@ -1580,7 +1629,7 @@
                                     <span class="text-red-600 font-bold">Hilang: ${Number(rec.total_hilang || 0)}</span>
                                 </div>
                             </div>
-                            <button type="button" onclick="openP2hDetailModal('${escapeHtml(rec.p2h_code)}')" title="Lihat Detail P2H" class="w-8 h-8 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 flex items-center justify-center cursor-pointer shrink-0 transition-colors">
+                            <button type="button" onclick="openP2hDetailModal('${escapeJsAttr(rec.p2h_code)}')" title="Lihat Detail P2H" class="w-8 h-8 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 flex items-center justify-center cursor-pointer shrink-0 transition-colors">
                                 <i class="fa-solid fa-eye text-xs"></i>
                             </button>
                         </div>
@@ -1764,14 +1813,6 @@
         } else {
             renderGlAdminP2hListOnly();
         }
-    }
-
-    function toggleExpandP2hChecklist(p2hCode) {
-        if (!window._p2hApprovalFilter) {
-            window._p2hApprovalFilter = { status: 'PENDING', search: '', gl: 'ALL', expandedCode: '' };
-        }
-        window._p2hApprovalFilter.expandedCode = (window._p2hApprovalFilter.expandedCode === p2hCode) ? '' : p2hCode;
-        renderGlAdminP2hContainer();
     }
 
     async function approveP2hRecord(p2hCode) {
@@ -2042,7 +2083,7 @@
                     ${escapeHtml(rec.nama_rigger || '-')}
                 </td>
                 <td class="px-3 py-2.5 whitespace-nowrap">
-                    <button type="button" onclick="openP2hDetailModal('${escapeHtml(rec.p2h_code)}')" title="Klik untuk cek detail P2H" class="text-[#0891b2] hover:text-cyan-800 hover:underline font-mono font-bold text-[11px] cursor-pointer">
+                    <button type="button" onclick="openP2hDetailModal('${escapeJsAttr(rec.p2h_code)}')" title="Klik untuk cek detail P2H" class="text-[#0891b2] hover:text-cyan-800 hover:underline font-mono font-bold text-[11px] cursor-pointer">
                         ${escapeHtml(rec.unit_code || '-')}
                     </button>
                 </td>
@@ -2059,10 +2100,10 @@
                 <td class="px-3 py-2.5 whitespace-nowrap text-center">
                     ${canAct ? `
                     <div class="inline-flex items-center gap-1.5">
-                        <button type="button" id="btnApproveP2h_${escapeHtml(rec.p2h_code)}" onclick="approveP2hRecord('${escapeHtml(rec.p2h_code)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1 px-2.5 rounded text-[10px] cursor-pointer shadow-2xs">
+                        <button type="button" id="btnApproveP2h_${escapeHtml(rec.p2h_code)}" onclick="approveP2hRecord('${escapeJsAttr(rec.p2h_code)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1 px-2.5 rounded text-[10px] cursor-pointer shadow-2xs">
                             Approve
                         </button>
-                        <button type="button" onclick="openRejectP2hModal('${escapeHtml(rec.p2h_code)}')" class="bg-rose-600 hover:bg-rose-700 text-white font-bold py-1 px-2.5 rounded text-[10px] cursor-pointer shadow-2xs">
+                        <button type="button" onclick="openRejectP2hModal('${escapeJsAttr(rec.p2h_code)}')" class="bg-rose-600 hover:bg-rose-700 text-white font-bold py-1 px-2.5 rounded text-[10px] cursor-pointer shadow-2xs">
                             Reject
                         </button>
                     </div>` : `<span class="text-slate-400 text-[10px]">-</span>`}

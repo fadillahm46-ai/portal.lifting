@@ -83,6 +83,17 @@
             .replace(/'/g, '&#39;');
     }
 
+    function escapeJsAttr(str) {
+        if (str === null || str === undefined) return '';
+        return escapeHtml(
+            String(str)
+                .replace(/\\/g, '\\\\')
+                .replace(/'/g, "\\'")
+                .replace(/\r/g, '\\r')
+                .replace(/\n/g, '\\n')
+        );
+    }
+
     function safeExternalUrl(url) {
         if (!url) return '';
         const s = String(url).trim();
@@ -118,7 +129,7 @@
        PROTEKSI ANTI-ZOMBIE DATA & CACHE VERSIONING OTOMATIS
        Membersihkan sisa orderan lama yang sudah terhapus di HP orang lain
        ======================================================== */
-    const APP_BUILD_VERSION = '2026.10.15-v1';
+    const APP_BUILD_VERSION = '2026.12.29-v1';
     (function purgeStaleZombieCache() {
         try {
             const currentVer = localStorage.getItem('lifting_app_version');

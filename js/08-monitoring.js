@@ -136,7 +136,7 @@
                     <p class="text-[9px] text-amber-800 leading-snug">
                         Mengembalikan job ke orderan awal berstatus <strong>${initialStatus}</strong> tanpa penugasan (GL, Unit, Operator, Rigger, dan waktu/kendala lapangan akan dikosongkan).
                     </p>
-                    <button type="button" id="btnResetJobInitial" onclick="confirmResetJobToInitial('${safeWo}')" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 px-3 rounded-md text-[10px] shadow-xs cursor-pointer transition-colors flex items-center justify-center gap-1.5">
+                    <button type="button" id="btnResetJobInitial" onclick="confirmResetJobToInitial('${escapeJsAttr(job.no_wo)}')" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 px-3 rounded-md text-[10px] shadow-xs cursor-pointer transition-colors flex items-center justify-center gap-1.5">
                         <i class="fa-solid fa-rotate-left"></i>
                         <span>Reset Job ke Awal (&rarr; ${initialStatus})</span>
                     </button>
@@ -167,30 +167,6 @@
         } catch (err) {
             console.warn('Gagal update status order ke Supabase:', err);
         }
-    }
-
-    async function applyAdminQuickStatus(wo, newStatus) {
-        const curUser = JSON.parse(localStorage.getItem('lifting_user')) || {};
-        if (String(curUser.role || '').toUpperCase().trim() !== 'ADMIN') {
-            return showToast('Fitur ubah status hanya untuk Admin.', 'error');
-        }
-        const allowed = ['SCHEDULED', 'UNSCHEDULED', 'OPEN', 'ON PROGRESS', 'PENDING', 'COMPLETED', 'CANCELED'];
-        const target = String(newStatus || '').toUpperCase().trim();
-        if (!allowed.includes(target)) return;
-
-        const jobs = getOrders();
-        const idx = jobs.findIndex(j => j.no_wo === wo);
-        if (idx === -1) return;
-
-        jobs[idx].status = target;
-        window.globalOrdersCache = jobs;
-        saveOrders(jobs);
-        await persistAdminOrderChange(jobs[idx]);
-
-        document.getElementById('adminStatusModal')?.classList.add('hidden');
-        showToast(`Status order ${wo} diubah menjadi ${target}.`, 'success');
-        if (typeof updateNotificationBadge === 'function') updateNotificationBadge();
-        renderApp(true);
     }
 
     function confirmResetJobToInitial(wo) {
@@ -393,8 +369,8 @@
                 let isNeedValidation = (job.status === 'SCHEDULED' || job.status === 'UNSCHEDULED' || (job.status === 'PENDING' && !job.gl));
 
                 let btnAksiHtml = isNeedValidation
-                    ? `<button onclick="openAdminEditJob('${job.no_wo}')" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[10px] px-2 py-1 rounded-sm shadow-sm w-full md:w-auto flex justify-center items-center gap-1 font-bold cursor-pointer" title="Validasi Job"><i class="fa-solid fa-clipboard-check"></i> <span class="hidden md:inline">Validasi</span></button>`
-                    : `<button onclick="openAdminEditJob('${job.no_wo}')" class="bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 text-[10px] px-2 py-1 rounded-sm shadow-sm w-full md:w-auto flex justify-center items-center gap-1 font-bold cursor-pointer" title="Edit Job"><i class="fa-solid fa-pen"></i> <span class="hidden md:inline">Edit</span></button>`;
+                    ? `<button onclick="openAdminEditJob('${escapeJsAttr(job.no_wo)}')" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[10px] px-2 py-1 rounded-sm shadow-sm w-full md:w-auto flex justify-center items-center gap-1 font-bold cursor-pointer" title="Validasi Job"><i class="fa-solid fa-clipboard-check"></i> <span class="hidden md:inline">Validasi</span></button>`
+                    : `<button onclick="openAdminEditJob('${escapeJsAttr(job.no_wo)}')" class="bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 text-[10px] px-2 py-1 rounded-sm shadow-sm w-full md:w-auto flex justify-center items-center gap-1 font-bold cursor-pointer" title="Edit Job"><i class="fa-solid fa-pen"></i> <span class="hidden md:inline">Edit</span></button>`;
 
                 let kendalaHtml = '';
                 if(job.final_inspeksi) kendalaHtml += `<div class="text-[9px] bg-green-50 text-green-700 border border-green-200 rounded-sm px-1 py-0.5 mb-0.5 w-full"><i class="fa-solid fa-check-circle mr-0.5"></i>Insp: ${escapeHtml(job.final_inspeksi)}</div>`;
@@ -408,7 +384,7 @@
                 const berkasCellHtml = isRekapan ? `
                     <td class="px-2 md:px-2.5 py-2 text-center align-top">
                         <div class="flex items-center justify-center gap-1">
-                            <button type="button" onclick="openUploadBerkasModal('${escapeHtml(job.no_wo)}', '${viewMode}')" class="${hasBerkasPdf ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300' : 'bg-red-50 hover:bg-red-100 text-red-600 border-red-300'} border text-[9px] md:text-[10px] px-2 py-1 rounded-sm shadow-xs inline-flex items-center gap-1 font-bold cursor-pointer whitespace-nowrap transition-colors" title="${hasBerkasPdf ? 'Berkas PDF sudah ter-upload (Klik untuk lihat / ganti)' : 'Belum upload berkas PDF (Klik untuk upload)'}">
+                            <button type="button" onclick="openUploadBerkasModal('${escapeJsAttr(job.no_wo)}', '${viewMode}')" class="${hasBerkasPdf ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300' : 'bg-red-50 hover:bg-red-100 text-red-600 border-red-300'} border text-[9px] md:text-[10px] px-2 py-1 rounded-sm shadow-xs inline-flex items-center gap-1 font-bold cursor-pointer whitespace-nowrap transition-colors" title="${hasBerkasPdf ? 'Berkas PDF sudah ter-upload (Klik untuk lihat / ganti)' : 'Belum upload berkas PDF (Klik untuk upload)'}">
                                 <i class="fa-solid ${hasBerkasPdf ? 'fa-file-circle-check text-emerald-600' : 'fa-file-pdf text-red-500'}"></i>
                                 <span>${hasBerkasPdf ? 'Sudah' : 'Belum'}</span>
                             </button>
@@ -421,18 +397,19 @@
 
                 const rigDisplay = [job.rigger, job.rigger2].map(r => String(r || '').trim()).filter(Boolean).join(' & ') || '-';
                 const safeWoRow = escapeHtml(job.no_wo);
+                const safeWoJs = escapeJsAttr(job.no_wo);
                 const rowStatusUpper = String(job.status || '').toUpperCase().trim();
                 const canAdminResetStatus = isAdminRole && !['SCHEDULED', 'UNSCHEDULED'].includes(rowStatusUpper);
                 const mobileStatusBadgeHtml = canAdminResetStatus
-                    ? `<button type="button" onclick="openAdminStatusModal('${safeWoRow}')" title="Klik untuk Reset Job" class="${statusColor} border text-[7px] px-1 py-0.5 rounded-sm font-bold leading-none whitespace-nowrap inline-block cursor-pointer hover:brightness-95 active:scale-95 transition-all">${escapeHtml(job.status)}</button>`
+                    ? `<button type="button" onclick="openAdminStatusModal('${safeWoJs}')" title="Klik untuk Reset Job" class="${statusColor} border text-[7px] px-1 py-0.5 rounded-sm font-bold leading-none whitespace-nowrap inline-block cursor-pointer hover:brightness-95 active:scale-95 transition-all">${escapeHtml(job.status)}</button>`
                     : `<span class="${statusColor} border text-[7px] px-1 py-0.5 rounded-sm font-bold leading-none whitespace-nowrap inline-block">${escapeHtml(job.status)}</span>`;
                 const desktopStatusBadgeHtml = canAdminResetStatus
-                    ? `<button type="button" onclick="openAdminStatusModal('${safeWoRow}')" title="Klik untuk Reset Job" class="${statusColor} border text-[9px] px-1.5 py-0.5 rounded-sm font-semibold whitespace-nowrap inline-flex items-center gap-1 cursor-pointer hover:brightness-95 active:scale-95 transition-all">${escapeHtml(job.status)}</button>`
+                    ? `<button type="button" onclick="openAdminStatusModal('${safeWoJs}')" title="Klik untuk Reset Job" class="${statusColor} border text-[9px] px-1.5 py-0.5 rounded-sm font-semibold whitespace-nowrap inline-flex items-center gap-1 cursor-pointer hover:brightness-95 active:scale-95 transition-all">${escapeHtml(job.status)}</button>`
                     : `<span class="${statusColor} border text-[9px] px-1.5 py-0.5 rounded-sm font-semibold whitespace-nowrap inline-block">${escapeHtml(job.status)}</span>`;
                 return `
                 <tr class="hover:bg-slate-50 transition-colors">
                     ${!isRekapan ? `<td class="px-1 md:px-2 py-2 text-center align-top"><div class="flex items-center justify-center relative z-10">${btnAksiHtml}</div></td>` : ''}
-                    <td class="px-2 md:px-2.5 py-2 align-top relative z-10"><div class="cursor-pointer hover:underline leading-tight inline-block ${getWoColorClass(job, 'text-cyan-600 font-bold')} text-[9px] md:text-[10px]" onclick="viewJobDetail('${safeWoRow}')">${safeWoRow}</div><div class="text-[8px] md:text-[9px] text-slate-500 mb-1 leading-tight">${escapeHtml(formatLocalTimestamp(job.timestamp))}</div><div class="md:hidden">${mobileStatusBadgeHtml}</div></td>
+                    <td class="px-2 md:px-2.5 py-2 align-top relative z-10"><div class="cursor-pointer hover:underline leading-tight inline-block ${getWoColorClass(job, 'text-cyan-600 font-bold')} text-[9px] md:text-[10px]" onclick="viewJobDetail('${safeWoJs}')">${safeWoRow}</div><div class="text-[8px] md:text-[9px] text-slate-500 mb-1 leading-tight">${escapeHtml(formatLocalTimestamp(job.timestamp))}</div><div class="md:hidden">${mobileStatusBadgeHtml}</div></td>
                     <td class="px-2 md:px-2.5 py-2 align-top"><div class="font-semibold text-slate-800 text-[9px] md:text-[10px] uppercase truncate max-w-[72px] sm:max-w-[95px] md:max-w-none w-full leading-tight" title="${escapeHtml(job.nama_pemohon)}">${escapeHtml(job.nama_pemohon)}</div><div class="text-[8px] md:text-[9px] text-slate-500 truncate max-w-[72px] sm:max-w-[95px] md:max-w-none w-full leading-tight uppercase" title="${escapeHtml([job.perusahaan, job.departemen, job.section].filter(Boolean).join(' - ') || '-')}">${escapeHtml([job.perusahaan, job.departemen, job.section].filter(Boolean).join(' - ') || '-')}</div></td>
                     <td class="px-2 md:px-2.5 py-2 align-top hidden md:table-cell"><div class="font-bold text-slate-700 text-[10px] whitespace-nowrap leading-tight">${escapeHtml(formatDisplayDate(job.tgl_pelaksanaan))}</div><div class="text-[9px] text-slate-500 truncate leading-tight" title="${escapeHtml(job.shift)} | Req: ${escapeHtml(job.jam_pelaksanaan || '-')} (${escapeHtml(job.durasi_request)})">${escapeHtml(job.shift)} | Req: ${escapeHtml(job.jam_pelaksanaan || '-')} (${escapeHtml(job.durasi_request)})</div></td>
                     <td class="px-2 md:px-2.5 py-2 align-top max-w-[120px] sm:max-w-[180px] md:max-w-none">${job.kategori !== 'Big Crane' ? `<div class="text-[9px] md:text-[10px] text-orange-600 font-semibold flex items-start gap-1 mb-0.5 leading-tight"><i class="fa-solid fa-location-dot mt-0.5 shrink-0"></i> <span class="truncate">${escapeHtml(job.lokasi_angkat || '-')} <i class="fa-solid fa-arrow-right text-[7px] mx-0.5 text-slate-400"></i> ${escapeHtml(job.lokasi_tujuan || '-')}</span></div>` : (job.lokasi_angkat ? `<div class="text-[9px] md:text-[10px] text-orange-600 font-semibold flex items-start gap-1 mb-0.5 leading-tight"><i class="fa-solid fa-location-dot mt-0.5 shrink-0"></i> <span class="truncate">${escapeHtml(job.lokasi_angkat)}</span></div>` : '')}<div class="text-[9px] text-emerald-700 flex items-start gap-1 min-w-0"><i class="fa-solid fa-flag-checkered mt-0.5 shrink-0"></i> <span class="leading-tight line-clamp-2 break-words min-w-0 flex-1" title="${escapeHtml(job.deskripsi)}">${escapeHtml(job.deskripsi)}</span></div></td>
@@ -644,7 +621,7 @@
                                 if (isActive) {
                                     if (workload.isCrowded) {
                                         return `
-                                        <div onclick="openUnitStatusModal('${u}')" class="bg-red-50/80 border border-red-300 hover:border-red-500 text-slate-800 rounded-md px-2 py-1 shadow-2xs flex flex-col justify-center shrink-0 cursor-pointer active:scale-95 transition-all select-none min-w-[76px]" title="Unit CROWDED (${workload.count} order, ${workload.hours} jam). Klik untuk ubah status">
+                                        <div onclick="openUnitStatusModal('${escapeJsAttr(u)}')" class="bg-red-50/80 border border-red-300 hover:border-red-500 text-slate-800 rounded-md px-2 py-1 shadow-2xs flex flex-col justify-center shrink-0 cursor-pointer active:scale-95 transition-all select-none min-w-[76px]" title="Unit CROWDED (${workload.count} order, ${workload.hours} jam). Klik untuk ubah status">
                                             <div class="flex items-center justify-between gap-1">
                                                 <span class="font-bold text-[10px] text-red-900 tracking-tight leading-none">${u}</span>
                                                 <span class="text-[7px] bg-red-200 text-red-800 font-black px-1 rounded leading-none">CROWDED</span>

@@ -220,10 +220,10 @@
                     rpcMissing = true;
                 }
 
-                // 2. Fallback terfilter jika RPC belum dipasang di Supabase (tetap tanpa tarik seluruh password_hash!)
-                if (!verifiedUser && rpcMissing) {
+                // 2. Fallback terfilter jika RPC belum dipasang di Supabase (pencocokan ketat tanpa wildcard!)
+                if (!verifiedUser && rpcMissing && !/[%_*]/.test(nrp)) {
                     try {
-                        const res = await fetch(`${SUPABASE_URL}/rest/v1/users?nrp=ilike.${encodeURIComponent(nrp)}&password_hash=eq.${encodeURIComponent(pwd)}&status_akun=eq.ACTIVE&select=${USER_SELECT_COLUMNS}&limit=1`, {
+                        const res = await fetch(`${SUPABASE_URL}/rest/v1/users?nrp=eq.${encodeURIComponent(nrp)}&password_hash=eq.${encodeURIComponent(pwd)}&status_akun=eq.ACTIVE&select=${USER_SELECT_COLUMNS}&limit=1`, {
                             headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
                         });
                         if (res.ok) {
@@ -362,16 +362,6 @@
         }, 1500);
     }
 
-    function checkForgotNrp(e) {
-        if (e) e.preventDefault();
-        showToast('Silakan hubungi Admin / GL untuk reset password akun Anda.', 'info');
-    }
-
-    async function submitNewPassword(e) {
-        if (e) e.preventDefault();
-        showToast('Reset password mandiri dinonaktifkan demi keamanan. Hubungi Admin / GL.', 'error');
-    }
-
     function openCustomConfirm(title, message, onConfirm) {
         document.getElementById('confirmTitle').innerText = title; document.getElementById('confirmMessage').innerText = message;
         document.getElementById('confirmButtons').innerHTML = `
@@ -475,14 +465,6 @@
     function setAppFontSizeLevel(val) {
         tempSelectedFontSizeLevel = parseInt(val, 10);
         updateFontSizeUI(tempSelectedFontSizeLevel, true);
-    }
-
-    // Kompatibilitas fungsi pemanggilan lama
-    function applyAppFontSize(size) {
-        if (size === 'sedang' || size === '1') applyAppFontSizeLevel(1);
-        else if (size === 'besar' || size === 'medium' || size === '2') applyAppFontSizeLevel(2);
-        else if (size === 'sangat-besar' || size === 'large' || size === '3') applyAppFontSizeLevel(3);
-        else applyAppFontSizeLevel(0);
     }
 
     function updateFontSizeUI(level, isDirty = false) {
@@ -781,8 +763,10 @@
     
     async function savePassword(e) { 
         e.preventDefault(); 
+        let oldPwd = document.getElementById('profOldPwd')?.value || '';
         let pwd1 = document.getElementById('profPwd1').value; 
         let pwd2 = document.getElementById('profPwd2').value; 
+        if (!oldPwd) return showToast('Masukkan kata sandi lama terlebih dahulu!', 'error');
         if (pwd1 !== pwd2) return showToast('Password tidak cocok!', 'error'); 
         
         let user = JSON.parse(localStorage.getItem('lifting_user')); 
@@ -792,16 +776,35 @@
         if (idx !== -1) {
             if (SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
                 let updatedViaRpc = false;
+                let rpcMissing = false;
                 try {
                     const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/change_portal_password`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` },
-                        body: JSON.stringify({ p_nrp: user.nrp, p_old_password: '', p_new_password: pwd1 })
+                        body: JSON.stringify({ p_nrp: user.nrp, p_old_password: oldPwd, p_new_password: pwd1 })
                     });
-                    if (rpcRes.ok) updatedViaRpc = true;
-                } catch(err) {}
+                    if (rpcRes.ok) {
+                        const rpcData = await rpcRes.json().catch(() => null);
+                        if (rpcData && rpcData.ok === true) {
+                            updatedViaRpc = true;
+                        } else if (rpcData && rpcData.ok === false) {
+                            return showToast(rpcData.message || 'Kata sandi lama tidak sesuai!', 'error');
+                        }
+                    } else if (rpcRes.status === 404) {
+                        rpcMissing = true;
+                    } else {
+                        const errBody = await rpcRes.text().catch(() => '');
+                        if (errBody.includes('PGRST202') || errBody.toLowerCase().includes('change_portal_password')) {
+                            rpcMissing = true;
+                        } else {
+                            return showToast('Gagal mengubah kata sandi. Silakan coba lagi.', 'error');
+                        }
+                    }
+                } catch(err) {
+                    rpcMissing = true;
+                }
 
-                if (!updatedViaRpc) {
+                if (!updatedViaRpc && rpcMissing) {
                     try {
                         if (supabaseClient) {
                             await supabaseClient.from('users').update({ password_hash: pwd1 }).eq('nrp', user.nrp);
@@ -816,6 +819,8 @@
                 }
             }
             
+            const oldPwdEl = document.getElementById('profOldPwd');
+            if (oldPwdEl) oldPwdEl.value = '';
             document.getElementById('profPwd1').value = ''; 
             document.getElementById('profPwd2').value = ''; 
             showToast('Password berhasil diubah!'); 
