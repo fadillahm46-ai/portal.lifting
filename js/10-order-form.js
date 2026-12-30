@@ -387,42 +387,19 @@
                 foto_url: ''
             };
 
-            // Penanganan Lampiran Foto Terikat Kuat (Strict Binding & Await Safety)
+            // Kompres foto lebih dulu (jika ada), lalu unggah SETELAH nomor WO dikonfirmasi Supabase
+            // agar nama file di Google Drive selalu 100% cocok dengan nomor WO final.
+            let pendingCompressedBase64 = '';
+            let pendingBase64Data = '';
             if (fotoInput && fotoInput.files && fotoInput.files.length > 0) {
                 baseOrder.has_foto = true;
-                if (btnSubmit) btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Sedang di proses...';
+                if (btnSubmit) btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Sedang memproses foto...';
 
                 try {
-                    const compressedBase64 = await compressImageFile(fotoInput.files[0]);
-                    const base64Data = compressedBase64.split(',')[1];
-
-                    // 1. Simpan preview instan ke cache lokal khusus No WO ini
-                    setPhotoCache(baseOrder.no_wo, compressedBase64);
-
-                    // 2. Unggah ke Google Drive via Google Apps Script dengan batas tunggu 5 detik
-                    if (GOOGLE_SCRIPT_URL && GOOGLE_SCRIPT_URL.startsWith('http')) {
-                        const uploadPromise = fetch(GOOGLE_SCRIPT_URL, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                            body: JSON.stringify({
-                                token: GAS_API_SECRET,
-                                no_wo: baseOrder.no_wo,
-                                fileName: `FOTO_${baseOrder.no_wo}.jpg`,
-                                mimeType: 'image/jpeg',
-                                base64Data: base64Data
-                            })
-                        }).then(r => r.json());
-
-                        const timeoutPromise = new Promise(resolve => setTimeout(() => resolve({ timeout: true }), 5000));
-                        const res = await Promise.race([uploadPromise, timeoutPromise]);
-
-                        if (res && res.url) {
-                            baseOrder.foto_url = res.url;
-                            setPhotoCache(baseOrder.no_wo, res.url);
-                        }
-                    }
+                    pendingCompressedBase64 = await compressImageFile(fotoInput.files[0]);
+                    pendingBase64Data = pendingCompressedBase64.split(',')[1] || '';
                 } catch (err) {
-                    console.warn("Upload foto berjalan di background:", err);
+                    console.warn("Gagal kompresi foto:", err);
                 }
             } else {
                 baseOrder.has_foto = false;
@@ -454,10 +431,7 @@
                             if (error.code === '23505' || String(error.message || '').toLowerCase().includes('duplicate')) {
                                 const parts = baseOrder.no_wo.split('-');
                                 const nextNum = (parseInt(parts[2], 10) || 1) + 1;
-                                const oldWo = baseOrder.no_wo;
                                 baseOrder.no_wo = `${parts[0]}-${parts[1]}-${nextNum}`;
-                                const cachedImg = getPhotoCache()[oldWo];
-                                if (cachedImg) setPhotoCache(baseOrder.no_wo, cachedImg);
                                 continue;
                             }
                             serverErrorDetail = error.message || 'Gagal insert order ke Supabase';
@@ -482,10 +456,7 @@
                             // HTTP 409 Conflict: Nomor WO sudah ada di database, otomatis naikkan +1
                             const parts = baseOrder.no_wo.split('-');
                             const nextNum = (parseInt(parts[2], 10) || 1) + 1;
-                            const oldWo = baseOrder.no_wo;
                             baseOrder.no_wo = `${parts[0]}-${parts[1]}-${nextNum}`;
-                            const cachedImg = getPhotoCache()[oldWo];
-                            if (cachedImg) setPhotoCache(baseOrder.no_wo, cachedImg);
                             continue;
                         } else {
                             const errBody = await res.json().catch(() => ({}));
@@ -508,6 +479,30 @@
                     btnSubmit.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Order';
                 }
                 return;
+            }
+
+            // Simpan preview lokal & unggah foto ke Google Drive memakai nomor WO FINAL
+            if (pendingCompressedBase64) {
+                setPhotoCache(baseOrder.no_wo, pendingCompressedBase64);
+                if (pendingBase64Data && GOOGLE_SCRIPT_URL && GOOGLE_SCRIPT_URL.startsWith('http')) {
+                    if (btnSubmit) btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Mengunggah foto dokumentasi...';
+                    const uploadPromise = uploadOrderPhotoToDrive(baseOrder.no_wo, pendingBase64Data)
+                        .then(res => {
+                            if (res && res.url) {
+                                setPhotoCache(baseOrder.no_wo, res.url);
+                            }
+                            return res;
+                        })
+                        .catch(err => {
+                            console.warn("Upload foto background gagal:", err);
+                            return null;
+                        });
+                    const waitLimit = new Promise(resolve => setTimeout(() => resolve({ timeout: true }), 12000));
+                    const uploadRes = await Promise.race([uploadPromise, waitLimit]);
+                    if (uploadRes && uploadRes.url) {
+                        baseOrder.foto_url = uploadRes.url;
+                    }
+                }
             }
 
             // Sukses di server: bersihkan draft, update cache, dan alihkan ke monitoring
@@ -874,6 +869,81 @@
         } catch(e) {}
     }
 
+    async function uploadOrderPhotoToDrive(noWo, base64Data) {
+        const cleanWo = String(noWo || '').trim();
+        if (!cleanWo || !base64Data || !GOOGLE_SCRIPT_URL || !GOOGLE_SCRIPT_URL.startsWith('http')) {
+            return null;
+        }
+        const payload = JSON.stringify({
+            token: GAS_API_SECRET,
+            no_wo: cleanWo,
+            fileName: `FOTO_${cleanWo}.jpg`,
+            mimeType: 'image/jpeg',
+            base64Data: base64Data
+        });
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 15000);
+            try {
+                const res = await fetch(GOOGLE_SCRIPT_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    redirect: 'follow',
+                    signal: controller.signal,
+                    body: payload
+                });
+                clearTimeout(timeoutId);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json().catch(() => null);
+                if (data && data.url) return data;
+                if (attempt === 0) {
+                    await new Promise(r => setTimeout(r, 800));
+                    continue;
+                }
+                return data;
+            } catch (err) {
+                clearTimeout(timeoutId);
+                if (attempt === 0) {
+                    await new Promise(r => setTimeout(r, 800));
+                    continue;
+                }
+                throw err;
+            }
+        }
+        return null;
+    }
+
+    function handleOrderPhotoImgError(imgEl, fallbackUrl, noWo) {
+        if (!imgEl) return;
+        const step = imgEl.getAttribute('data-fb-step') || '0';
+        if (step === '0' && fallbackUrl && imgEl.src !== fallbackUrl) {
+            imgEl.setAttribute('data-fb-step', '1');
+            imgEl.src = fallbackUrl;
+            return;
+        }
+        const wrapper = document.getElementById('detailPhotoContainer');
+        const badge = document.getElementById('photoStatusBadge');
+        if (badge) {
+            badge.innerText = 'Gagal Tampil';
+            badge.className = 'text-[8px] text-amber-600 font-medium';
+        }
+        if (wrapper) {
+            const origUrl = imgEl.getAttribute('data-orig-url') || fallbackUrl || '';
+            const safeOrig = safeExternalUrl(origUrl);
+            wrapper.innerHTML = `
+                <div class="flex flex-col items-center gap-1.5 py-1.5">
+                    <span class="text-[9px] text-slate-500">Gambar tidak dapat ditampilkan langsung di perangkat ini.</span>
+                    <div class="flex items-center gap-2">
+                        ${safeOrig ? `<a href="${escapeHtml(safeOrig)}" target="_blank" rel="noopener noreferrer" class="text-[9px] text-blue-600 hover:text-blue-800 font-semibold underline flex items-center gap-1"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Foto Asli</a><span class="text-slate-300">|</span>` : ''}
+                        <button type="button" onclick="fetchOrderPhotoFromDrive('${escapeJsAttr(noWo)}', true)" class="text-[9px] text-cyan-600 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                            <i class="fa-solid fa-rotate-right"></i> Coba Muat Ulang
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+    }
+
     function renderPhotoHtml(url, no_wo, container, badge) {
         if (badge) {
             badge.innerText = 'Tersedia';
@@ -881,9 +951,11 @@
         }
         const safeUrl = safeExternalUrl(url) || (String(url || '').startsWith('data:image') ? String(url) : '');
         const isBase64 = safeUrl.startsWith('data:image');
+        const driveId = (!isBase64 && typeof extractGoogleDriveFileId === 'function') ? extractGoogleDriveFileId(safeUrl) : '';
+        const fallbackThumbUrl = driveId ? `https://drive.google.com/thumbnail?id=${driveId}&sz=w1200` : '';
         container.innerHTML = `
             <div class="flex flex-col items-center gap-1.5 w-full">
-                <img src="${escapeHtml(safeUrl)}" alt="Foto ${escapeHtml(no_wo)}" class="max-h-48 max-w-full rounded border border-slate-200 object-contain shadow-xs cursor-zoom-in hover:opacity-95 transition-opacity" onclick="openImageViewer('${escapeJsAttr(safeUrl)}')">
+                <img src="${escapeHtml(safeUrl)}" alt="Foto ${escapeHtml(no_wo)}" referrerpolicy="no-referrer" data-fb-step="0" data-orig-url="${escapeHtml(safeUrl)}" onerror="handleOrderPhotoImgError(this, '${escapeJsAttr(fallbackThumbUrl)}', '${escapeJsAttr(no_wo)}')" class="max-h-48 max-w-full rounded border border-slate-200 object-contain shadow-xs cursor-zoom-in hover:opacity-95 transition-opacity" onclick="openImageViewer('${escapeJsAttr(safeUrl)}')">
                 <div class="flex gap-2">
                     <button type="button" onclick="openImageViewer('${escapeJsAttr(safeUrl)}')" class="text-[9px] text-cyan-600 hover:text-cyan-800 font-semibold underline flex items-center gap-1 cursor-pointer">
                         <i class="fa-solid fa-magnifying-glass-plus"></i> Perbesar
@@ -898,7 +970,26 @@
         `;
     }
 
-    async function fetchOrderPhotoFromDrive(no_wo) {
+    async function fetchGasPhotoByWo(wo, timeoutMs = 15000) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            const res = await fetch(`${GOOGLE_SCRIPT_URL}?no_wo=${encodeURIComponent(wo)}`, {
+                method: 'GET',
+                redirect: 'follow',
+                cache: 'no-store',
+                signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return await res.json();
+        } catch (err) {
+            clearTimeout(timeoutId);
+            throw err;
+        }
+    }
+
+    async function fetchOrderPhotoFromDrive(no_wo, forceRefresh = false) {
         const container = document.getElementById('detailPhotoContainer');
         const badge = document.getElementById('photoStatusBadge');
         if (!container) return;
@@ -906,12 +997,15 @@
         const targetWo = String(no_wo || '').trim();
         const baseLookupWo = targetWo.replace(/-L\d+$/i, '');
 
-        // 1. CEK CACHE LOKAL: Hanya gunakan jika persis milik No WO ini
-        const cache = getPhotoCache();
-        const cachedPhoto = cache[targetWo] || (targetWo.includes('-L') ? cache[baseLookupWo] : null);
-        if (cachedPhoto) {
-            renderPhotoHtml(cachedPhoto, targetWo, container, badge);
-            return;
+        // 1. CEK CACHE LOKAL / data order (kecuali user klik Coba Muat Ulang)
+        if (!forceRefresh) {
+            const cache = getPhotoCache();
+            const jobObj = (typeof getOrders === 'function') ? getOrders().find(j => j.no_wo === targetWo) : null;
+            const cachedPhoto = cache[targetWo] || (jobObj && jobObj.foto_url ? jobObj.foto_url : null) || (targetWo.includes('-L') ? cache[baseLookupWo] : null);
+            if (cachedPhoto) {
+                renderPhotoHtml(cachedPhoto, targetWo, container, badge);
+                return;
+            }
         }
 
         if (!GOOGLE_SCRIPT_URL || !GOOGLE_SCRIPT_URL.startsWith('http')) {
@@ -920,27 +1014,41 @@
             return;
         }
 
-        try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 6000);
-            
-            let res = await fetch(`${GOOGLE_SCRIPT_URL}?no_wo=${encodeURIComponent(targetWo)}`, {
-                signal: controller.signal
-            });
-            clearTimeout(timeoutId);
+        // Tampilkan indikator loading segera (termasuk saat tombol Coba Muat Ulang ditekan)
+        if (badge) {
+            badge.innerText = 'Memeriksa...';
+            badge.className = 'text-[8px] text-slate-400 font-normal';
+        }
+        container.innerHTML = `
+            <div class="flex items-center gap-2 text-slate-400 text-[10px]">
+                <i class="fa-solid fa-circle-notch fa-spin text-cyan-600"></i>
+                <span>Memeriksa lampiran foto...</span>
+            </div>
+        `;
 
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            let data = await res.json();
+        try {
+            let data = null;
+            let lastErr = null;
+            for (let attempt = 0; attempt < 2; attempt++) {
+                try {
+                    data = await fetchGasPhotoByWo(targetWo, 15000);
+                    lastErr = null;
+                    break;
+                } catch (attemptErr) {
+                    lastErr = attemptErr;
+                    if (attempt === 0) {
+                        await new Promise(r => setTimeout(r, 800));
+                    }
+                }
+            }
+            if (lastErr) throw lastErr;
 
             // Jika tiket turunan (-L) dan belum ada foto baru, periksa tiket induknya
             if ((!data || !data.found) && baseLookupWo !== targetWo) {
                 try {
-                    const resBase = await fetch(`${GOOGLE_SCRIPT_URL}?no_wo=${encodeURIComponent(baseLookupWo)}`);
-                    if (resBase.ok) {
-                        const dataBase = await resBase.json();
-                        if (dataBase && dataBase.found) {
-                            data = dataBase;
-                        }
+                    const dataBase = await fetchGasPhotoByWo(baseLookupWo, 12000);
+                    if (dataBase && dataBase.found) {
+                        data = dataBase;
                     }
                 } catch(e) {}
             }
@@ -955,9 +1063,14 @@
                     badge.className = 'text-[8px] text-slate-400 font-medium';
                 }
                 container.innerHTML = `
-                    <span class="text-[9px] text-slate-400 italic">
-                        <i class="fa-regular fa-image mr-1"></i> Tidak ada lampiran foto untuk order ini.
-                    </span>
+                    <div class="flex flex-col items-center gap-1 py-1">
+                        <span class="text-[9px] text-slate-400 italic">
+                            <i class="fa-regular fa-image mr-1"></i> Foto belum tersimpan di Google Drive untuk order ini.
+                        </span>
+                        <button type="button" onclick="fetchOrderPhotoFromDrive('${escapeJsAttr(targetWo)}', true)" class="text-[9px] text-cyan-600 hover:underline font-bold mt-0.5 flex items-center gap-1 cursor-pointer">
+                            <i class="fa-solid fa-rotate-right"></i> Cek Ulang
+                        </button>
+                    </div>
                 `;
             }
         } catch (err) {
@@ -971,7 +1084,7 @@
                     <span class="text-[9px] text-slate-500">
                         Foto tidak dapat dimuat (Waktu tunggu habis atau server sibuk).
                     </span>
-                    <button type="button" onclick="fetchOrderPhotoFromDrive('${escapeJsAttr(targetWo)}')" class="text-[9px] text-cyan-600 hover:underline font-bold mt-1 flex items-center gap-1">
+                    <button type="button" onclick="fetchOrderPhotoFromDrive('${escapeJsAttr(targetWo)}', true)" class="text-[9px] text-cyan-600 hover:underline font-bold mt-1 flex items-center gap-1 cursor-pointer">
                         <i class="fa-solid fa-rotate-right"></i> Coba Muat Ulang
                     </button>
                 </div>
