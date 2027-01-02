@@ -1247,6 +1247,7 @@
             return showToast(`Unit ${selectedUnit} berstatus Non-Aktif (${unitSt.reason || 'OFF'}). Aktifkan terlebih dahulu unit ini melalui kartu unit!`, 'error');
         }
 
+        const prevJob = { ...jobs[idx] };
         let prevStatus = jobs[idx].status;
         let prevOp = jobs[idx].operator;
 
@@ -1301,26 +1302,21 @@
         window.globalOrdersCache = jobs;
         saveOrders(jobs);
 
-        // Validasi Admin/GL langsung kirim pembaruan ke tabel orders Supabase
+        // Validasi Admin/GL langsung kirim pembaruan ke tabel orders Supabase (dengan verifikasi & rollback)
         if (SUPABASE_KEY && !SUPABASE_KEY.includes('PASTE_KUNCI')) {
-            try {
-                const cleanRow = sanitizeOrderForSupabase(jobs[idx]);
-                if (supabaseClient) {
-                    await supabaseClient.from('orders').update(cleanRow).eq('no_wo', wo);
-                } else {
-                    await fetch(`${SUPABASE_URL}/rest/v1/orders?no_wo=eq.${encodeURIComponent(wo)}`, {
-                        method: 'PATCH',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'apikey': SUPABASE_KEY,
-                            'Authorization': `Bearer ${SUPABASE_KEY}`,
-                            'Prefer': 'return=minimal'
-                        },
-                        body: JSON.stringify(cleanRow)
-                    });
+            const persistRes = (typeof persistAdminOrderChange === 'function')
+                ? await persistAdminOrderChange(jobs[idx])
+                : await syncSingleOrderToSupabase(jobs[idx]);
+            if (persistRes && persistRes.ok === false) {
+                const rollbackJobs = getOrders();
+                const rIdx = rollbackJobs.findIndex(j => j.no_wo === wo);
+                if (rIdx !== -1) {
+                    rollbackJobs[rIdx] = prevJob;
+                    window.globalOrdersCache = rollbackJobs;
+                    saveOrders(rollbackJobs);
                 }
-            } catch (err) {
-                console.warn('Gagal update order ke Supabase:', err);
+                showToast(`Gagal menyimpan perubahan order ke server: ${persistRes.message || (persistRes.error && persistRes.error.message) || 'Coba lagi'}`, 'error');
+                return;
             }
         }
 

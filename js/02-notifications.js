@@ -482,6 +482,13 @@
         }
     }
 
+    window._recentOrderMutationMap = window._recentOrderMutationMap || {};
+    function markOrderRecentlyMutated(noWo, status = 'WRITING') {
+        const key = String(noWo || '').trim();
+        if (!key) return;
+        window._recentOrderMutationMap[key] = { ts: Date.now(), status };
+    }
+
     function sanitizeOrderForSupabase(order) {
         const allowedKeys = [
             'no_wo', 'timestamp', 'kategori', 'nrp_pemohon', 'nama_pemohon', 
@@ -501,29 +508,67 @@
         allowedKeys.forEach(k => {
             if (order[k] !== undefined) clean[k] = order[k];
         });
+        if ('berkas_pdf_uploaded_at' in clean && clean.berkas_pdf_uploaded_at === '') {
+            clean.berkas_pdf_uploaded_at = null;
+        }
+        if ('berkas_bc_pdf_uploaded_at' in clean && clean.berkas_bc_pdf_uploaded_at === '') {
+            clean.berkas_bc_pdf_uploaded_at = null;
+        }
         return clean;
     }
 
     async function syncSingleOrderToSupabase(order) {
-        if (!SUPABASE_KEY || SUPABASE_KEY.includes('PASTE_KUNCI')) return;
+        if (!SUPABASE_KEY || SUPABASE_KEY.includes('PASTE_KUNCI')) return { ok: true, skipped: true };
+        const targetWo = String(order && order.no_wo || '').trim();
+        if (!targetWo) return { ok: false, error: { message: 'no_wo kosong' } };
+        markOrderRecentlyMutated(targetWo, 'WRITING');
         try {
             const clean = sanitizeOrderForSupabase(order);
+            let sbErr = null;
             if (supabaseClient) {
-                await supabaseClient.from('orders').upsert(clean, { onConflict: 'no_wo' });
-            } else {
-                await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=no_wo`, {
-                    method: 'POST',
+                const { error } = await supabaseClient.from('orders').upsert(clean, { onConflict: 'no_wo' });
+                sbErr = error || null;
+            }
+            if (!supabaseClient || sbErr) {
+                const patchBody = { ...clean };
+                delete patchBody.no_wo;
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?no_wo=eq.${encodeURIComponent(targetWo)}`, {
+                    method: 'PATCH',
                     headers: {
                         'Content-Type': 'application/json',
                         'apikey': SUPABASE_KEY,
                         'Authorization': `Bearer ${SUPABASE_KEY}`,
-                        'Prefer': 'resolution=merge-duplicates'
+                        'Prefer': 'return=representation'
                     },
-                    body: JSON.stringify(clean)
+                    body: JSON.stringify(patchBody)
                 });
+                if (!res.ok) {
+                    const errBody = await res.json().catch(() => ({}));
+                    // Jika PATCH gagal karena baris belum ada, coba POST upsert
+                    const postRes = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=no_wo`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': SUPABASE_KEY,
+                            'Authorization': `Bearer ${SUPABASE_KEY}`,
+                            'Prefer': 'resolution=merge-duplicates,return=minimal'
+                        },
+                        body: JSON.stringify(clean)
+                    });
+                    if (!postRes.ok) {
+                        const msg = errBody.message || (sbErr && sbErr.message) || `HTTP ${res.status}`;
+                        console.warn("Gagal simpan single order:", msg);
+                        markOrderRecentlyMutated(targetWo, 'ERROR');
+                        return { ok: false, error: { message: msg } };
+                    }
+                }
             }
+            markOrderRecentlyMutated(targetWo, 'SAVED');
+            return { ok: true };
         } catch(e) {
             console.warn("Gagal simpan single order:", e);
+            markOrderRecentlyMutated(targetWo, 'ERROR');
+            return { ok: false, error: e };
         }
     }
 

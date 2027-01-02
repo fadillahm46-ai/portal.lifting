@@ -227,6 +227,10 @@
                     notifyRolesOnOrderChange(newRecord, prev, 'UPDATE');
                 }
             } else if (eventType === 'UPDATE' && newRecord && newRecord.no_wo) {
+                const mut = window._recentOrderMutationMap && window._recentOrderMutationMap[String(newRecord.no_wo).trim()];
+                if (mut && mut.status === 'WRITING') {
+                    return;
+                }
                 const idx = orders.findIndex(o => o.no_wo === newRecord.no_wo);
                 const prev = idx !== -1 ? orders[idx] : oldRecord;
                 if (idx !== -1) {
@@ -581,20 +585,35 @@
     }
 
     function mergeOrdersIntoCache(incomingOrders, options = {}) {
-        const { replaceWindowFromDate = null, replaceActive = false } = options;
+        const { replaceWindowFromDate = null, replaceActive = false, fetchStartedAt = 0 } = options;
         const incomingClean = filterCleanOrders(incomingOrders);
-        const incomingMap = new Map(incomingClean.map(o => [String(o.no_wo).trim(), o]));
-
         const existing = Array.isArray(window.globalOrdersCache) && window.globalOrdersCache.length > 0
             ? window.globalOrdersCache
             : (() => {
                 try { return JSON.parse(localStorage.getItem('lifting_orders') || '[]'); } catch(e) { return []; }
             })();
+        const existingMap = new Map(existing.filter(o => o && o.no_wo).map(o => [String(o.no_wo).trim(), o]));
+        const mutMap = window._recentOrderMutationMap || {};
+
+        const resolvedIncoming = incomingClean.map(item => {
+            const wo = String(item.no_wo).trim();
+            const mut = mutMap[wo];
+            if (mut && existingMap.has(wo) && (mut.status === 'WRITING' || (fetchStartedAt > 0 && mut.ts >= (fetchStartedAt - 1500)))) {
+                return existingMap.get(wo);
+            }
+            return item;
+        });
+        const incomingMap = new Map(resolvedIncoming.map(o => [String(o.no_wo).trim(), o]));
 
         const keptExisting = existing.filter(item => {
             if (!item || !item.no_wo) return false;
             const wo = String(item.no_wo).trim();
-            if (incomingMap.has(wo)) return false; // Akan diganti versi terbaru dari server
+            if (incomingMap.has(wo)) return false; // Akan diganti versi terbaru dari server (atau dipertahankan bila mutasi lokal baru)
+
+            const mut = mutMap[wo];
+            if (mut && (mut.status === 'WRITING' || (fetchStartedAt > 0 && mut.ts >= (fetchStartedAt - 1500)))) {
+                return true;
+            }
 
             if (replaceWindowFromDate) {
                 const schedDate = getOrderScheduleDate(item);
@@ -607,7 +626,7 @@
             return true;
         });
 
-        const merged = [...incomingClean, ...keptExisting];
+        const merged = [...resolvedIncoming, ...keptExisting];
         merged.sort((a, b) => {
             const ta = a.timestamp || '';
             const tb = b.timestamp || '';
@@ -823,6 +842,7 @@
         const shouldFetchCompanyStatus = isLoggedIn && !isPeRole && shouldFetchStatic;
 
         try {
+            const fetchStartedAt = Date.now();
             const [serverOrdersData, resSettings, resUsers, resMaster, resUnitStatus, resCompanyStatus] = await Promise.all([
                 (isLoggedIn && !isPeRole) ? fetchOrdersWindowFromSupabase({ startDate: windowStartDate, includeActive: true, userRole: currentRole, userNrp: currentUser.nrp }) : Promise.resolve(null),
                 shouldFetchStatic ? fetch(`${SUPABASE_URL}/rest/v1/settings?id=eq.1&select=*`, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }).catch(() => null) : Promise.resolve(null),
@@ -844,7 +864,8 @@
                 const prevOrders = window.globalOrdersCache || [];
                 const mergedOrders = mergeOrdersIntoCache(serverOrdersData, {
                     replaceWindowFromDate: windowStartDate,
-                    replaceActive: true
+                    replaceActive: true,
+                    fetchStartedAt
                 });
 
                 const currentStoredOrders = localStorage.getItem('lifting_orders') || '[]';

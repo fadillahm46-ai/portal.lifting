@@ -146,26 +146,71 @@
         document.getElementById('adminStatusModal')?.classList.remove('hidden');
     }
 
-    async function persistAdminOrderChange(orderObj) {
-        if (typeof SUPABASE_KEY === 'undefined' || !SUPABASE_KEY || SUPABASE_KEY.includes('PASTE_KUNCI')) return;
+    async function persistAdminOrderChange(woOrOrderObj, partialFields = null) {
+        if (typeof SUPABASE_KEY === 'undefined' || !SUPABASE_KEY || SUPABASE_KEY.includes('PASTE_KUNCI')) {
+            return { ok: true, skipped: true };
+        }
+        const targetWo = String(typeof woOrOrderObj === 'string' ? woOrOrderObj : (woOrOrderObj && woOrOrderObj.no_wo) || '').trim();
+        if (!targetWo) return { ok: false, message: 'Nomor WO tidak valid.' };
+
+        let payload = {};
+        if (partialFields && typeof partialFields === 'object') {
+            payload = { ...partialFields };
+        } else if (woOrOrderObj && typeof woOrOrderObj === 'object') {
+            payload = typeof sanitizeOrderForSupabase === 'function' ? sanitizeOrderForSupabase(woOrOrderObj) : { ...woOrOrderObj };
+        }
+        delete payload.no_wo;
+        if ('berkas_pdf_uploaded_at' in payload && payload.berkas_pdf_uploaded_at === '') payload.berkas_pdf_uploaded_at = null;
+        if ('berkas_bc_pdf_uploaded_at' in payload && payload.berkas_bc_pdf_uploaded_at === '') payload.berkas_bc_pdf_uploaded_at = null;
+
+        if (typeof markOrderRecentlyMutated === 'function') markOrderRecentlyMutated(targetWo, 'WRITING');
+
         try {
-            const cleanRow = typeof sanitizeOrderForSupabase === 'function' ? sanitizeOrderForSupabase(orderObj) : orderObj;
+            let lastErrMsg = '';
             if (typeof supabaseClient !== 'undefined' && supabaseClient) {
-                await supabaseClient.from('orders').update(cleanRow).eq('no_wo', orderObj.no_wo);
-            } else {
-                await fetch(`${SUPABASE_URL}/rest/v1/orders?no_wo=eq.${encodeURIComponent(orderObj.no_wo)}`, {
-                    method: 'PATCH',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'apikey': SUPABASE_KEY,
-                        'Authorization': `Bearer ${SUPABASE_KEY}`,
-                        'Prefer': 'return=minimal'
-                    },
-                    body: JSON.stringify(cleanRow)
-                });
+                const { data, error } = await supabaseClient
+                    .from('orders')
+                    .update(payload)
+                    .eq('no_wo', targetWo)
+                    .select('no_wo,status');
+                if (!error && Array.isArray(data) && data.length > 0) {
+                    if (typeof markOrderRecentlyMutated === 'function') markOrderRecentlyMutated(targetWo, 'SAVED');
+                    return { ok: true, row: data[0] };
+                }
+                if (error) lastErrMsg = error.message || error.code || 'Supabase update error';
+                else lastErrMsg = 'Data order tidak ditemukan atau ditolak server.';
             }
+
+            // Fallback direct REST PATCH dengan return=representation untuk memastikan baris benar-benar berubah
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?no_wo=eq.${encodeURIComponent(targetWo)}`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': SUPABASE_KEY,
+                    'Authorization': `Bearer ${SUPABASE_KEY}`,
+                    'Prefer': 'return=representation'
+                },
+                body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+                const rows = await res.json().catch(() => []);
+                if (Array.isArray(rows) && rows.length > 0) {
+                    if (typeof markOrderRecentlyMutated === 'function') markOrderRecentlyMutated(targetWo, 'SAVED');
+                    return { ok: true, row: rows[0] };
+                }
+                lastErrMsg = 'Tidak ada baris order yang diperbarui di server.';
+            } else {
+                const errJson = await res.json().catch(() => ({}));
+                lastErrMsg = errJson.message || errJson.details || `HTTP ${res.status}`;
+            }
+
+            if (typeof markOrderRecentlyMutated === 'function') markOrderRecentlyMutated(targetWo, 'ERROR');
+            console.warn('Gagal update status order ke Supabase:', lastErrMsg);
+            return { ok: false, message: lastErrMsg };
         } catch (err) {
+            if (typeof markOrderRecentlyMutated === 'function') markOrderRecentlyMutated(targetWo, 'ERROR');
             console.warn('Gagal update status order ke Supabase:', err);
+            return { ok: false, message: (err && err.message) || 'Koneksi ke server terputus.' };
         }
     }
 
@@ -194,28 +239,59 @@
         const idx = jobs.findIndex(j => j.no_wo === wo);
         if (idx === -1) return;
 
+        const prevJob = { ...jobs[idx] };
         const initialStatus = computeInitialOrderStatus(jobs[idx]);
-        jobs[idx].status = initialStatus;
-        jobs[idx].gl = '';
-        jobs[idx].unit = '';
-        jobs[idx].operator = '';
-        jobs[idx].rigger = '';
-        jobs[idx].rigger2 = '';
-        jobs[idx].jam_start_aktual = '';
-        jobs[idx].jam_end_aktual = '';
-        jobs[idx].durasi_aktual = '';
-        jobs[idx].final_inspeksi = '';
-        jobs[idx].alasan_telat = '';
-        jobs[idx].alasan_overtime = '';
+        const resetFields = {
+            status: initialStatus,
+            gl: '',
+            unit: '',
+            operator: '',
+            rigger: '',
+            rigger2: '',
+            jam_start_aktual: '',
+            jam_end_aktual: '',
+            durasi_aktual: '',
+            final_inspeksi: '',
+            alasan_telat: '',
+            alasan_overtime: ''
+        };
 
-        window.globalOrdersCache = jobs;
-        saveOrders(jobs);
-        await persistAdminOrderChange(jobs[idx]);
+        const btn = document.getElementById('btnResetJobInitial');
+        const origBtnHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Menyimpan...</span>';
+        }
 
-        document.getElementById('adminStatusModal')?.classList.add('hidden');
-        showToast(`Job ${wo} berhasil di-reset ke status awal (${initialStatus}) tanpa penugasan!`, 'success');
-        if (typeof updateNotificationBadge === 'function') updateNotificationBadge();
-        renderApp(true);
+        try {
+            Object.assign(jobs[idx], resetFields);
+            window.globalOrdersCache = jobs;
+            saveOrders(jobs);
+
+            const persistRes = await persistAdminOrderChange(wo, resetFields);
+            if (persistRes && persistRes.ok === false) {
+                const rollbackJobs = getOrders();
+                const rIdx = rollbackJobs.findIndex(j => j.no_wo === wo);
+                if (rIdx !== -1) {
+                    rollbackJobs[rIdx] = prevJob;
+                    window.globalOrdersCache = rollbackJobs;
+                    saveOrders(rollbackJobs);
+                }
+                showToast(`Gagal menyimpan Reset Job ke server: ${persistRes.message || 'Coba lagi'}`, 'error');
+                renderApp(true);
+                return;
+            }
+
+            document.getElementById('adminStatusModal')?.classList.add('hidden');
+            showToast(`Job ${wo} berhasil di-reset ke status awal (${initialStatus}) tanpa penugasan!`, 'success');
+            if (typeof updateNotificationBadge === 'function') updateNotificationBadge();
+            renderApp(true);
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origBtnHtml;
+            }
+        }
     }
 
     function getMonitoringView(viewMode = 'all') {
